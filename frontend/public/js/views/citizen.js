@@ -1,5 +1,7 @@
-// Citizen view: report an emergency and track your reports (polls every 5 s).
+// Citizen view: active alerts, report an emergency, track your reports (polls every 5 s),
+// and the 3 nearest shelters with free beds.
 import { api, esc, poll } from "../api.js";
+import { ago, badge, currentPosition, mapLink, unavailable } from "../ui.js";
 
 const TYPES = ["FLOOD", "GLOF", "LANDSLIDE", "EARTHQUAKE", "FIRE", "ACCIDENT", "MEDICAL", "OTHER"];
 const SEVERITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
@@ -15,6 +17,10 @@ function steps(inc) {
 
 export function renderCitizen(root) {
   root.innerHTML = `
+    <section class="card" id="alerts-card" hidden>
+      <h1>Active alerts</h1>
+      <div id="alerts"></div>
+    </section>
     <section class="card">
       <h1>Report an emergency</h1>
       <form id="report">
@@ -35,15 +41,20 @@ export function renderCitizen(root) {
       <h1>My reports</h1>
       <div id="my-incidents" class="muted">Loading…</div>
     </section>
-    <!-- TODO(B2/B3): "Nearest shelters" card using GET /shelters/nearby?lat=&lng= -->
-    <!-- TODO(B1/B3): "Active alerts" card using GET /alerts?active=true -->`;
+    <section class="card">
+      <div class="card-head">
+        <h1>Nearest shelters</h1>
+        <button class="secondary small" id="shelters-refresh">Update my location</button>
+      </div>
+      <div id="shelters" class="muted">Finding your location…</div>
+    </section>`;
 
   document.getElementById("report").addEventListener("submit", async (e) => {
     e.preventDefault();
     const form = Object.fromEntries(new FormData(e.target));
-    const position = await currentPosition();
+    const { lat, lng } = await currentPosition(BABESA);
     try {
-      await api("/incidents", { method: "POST", body: { ...form, ...position } });
+      await api("/incidents", { method: "POST", body: { ...form, lat, lng } });
       e.target.reset();
       refresh();
     } catch (err) {
@@ -64,15 +75,48 @@ export function renderCitizen(root) {
       </div>`).join("") : "No reports yet.";
   };
   poll(refresh);
+  poll(refreshAlerts, 15000);
+
+  let here = null;
+  const sheltersBox = document.getElementById("shelters");
+  async function refreshShelters() {
+    here ??= await currentPosition(BABESA);
+    try {
+      const shelters = await api(`/shelters/nearby?lat=${here.lat}&lng=${here.lng}&limit=3`);
+      sheltersBox.classList.toggle("muted", shelters.length === 0);
+      sheltersBox.innerHTML = (here.approximate ? `<p class="muted small">Location unavailable: showing shelters near Babesa.</p>` : "")
+        + (shelters.length ? shelters.map((s) => `
+          <div class="shelter">
+            <div class="row-between"><strong>${esc(s.name)}</strong><span class="free">${esc(s.free)} beds free</span></div>
+            <div class="muted small">${esc(s.district)} · ${esc(s.distance_km.toFixed(1))} km away · ${mapLink(s.lat, s.lng, "Directions")}
+              ${s.contact_phone ? ` · <a href="tel:${esc(s.contact_phone.replace(/[^0-9+]/g, ""))}">${esc(s.contact_phone)}</a>` : ""}</div>
+            <div class="meter" role="img" aria-label="${esc(s.occupied)} of ${esc(s.capacity)} beds taken"><span class="w-${Math.min(10, Math.round((10 * s.occupied) / Math.max(s.capacity, 1)))}"></span></div>
+          </div>`).join("") : "No open shelters with free space nearby.");
+    } catch (err) {
+      sheltersBox.textContent = unavailable(err, "Shelter information");
+    }
+  }
+  document.getElementById("shelters-refresh").addEventListener("click", () => {
+    here = null;
+    sheltersBox.textContent = "Finding your location…";
+    refreshShelters();
+  });
+  poll(refreshShelters, 30000);
 }
 
-function currentPosition() {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(BABESA);
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => resolve(BABESA),
-      { timeout: 5000 },
-    );
-  });
+async function refreshAlerts() {
+  const card = document.getElementById("alerts-card");
+  try {
+    const alerts = await api("/alerts?active=true&limit=5");
+    card.hidden = alerts.length === 0;
+    document.getElementById("alerts").innerHTML = alerts.map((a) => `
+      <div class="alert-item sev-border-${esc(a.severity)}">
+        <strong>${esc(a.title)}</strong> ${badge(a.severity)}
+        <div>${esc(a.message)}</div>
+        <div class="muted small">${esc(a.district || "Nationwide")} · ${esc(ago(a.issued_at))}</div>
+      </div>`).join("");
+  } catch (err) {
+    card.hidden = true; // nothing to warn about if the alert service is not up; notifications still arrive
+    console.warn(unavailable(err, "Alerts"));
+  }
 }

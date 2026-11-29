@@ -31,3 +31,92 @@ button.link { background: none; color: var(--accent); padding: 0; margin-left: a
 #notifications ul { list-style: none; margin: 0; padding: 0; }
 #notifications li { border-top: 1px solid var(--border); padding: .5rem 0; font-size: .9rem; }
 @media (max-width: 720px) { #notifications { position: static; width: auto; margin: 0 1rem 1rem; } }
+
+/* --- B3: shared pieces ---------------------------------------------------------------- */
+:root { --warn: #b54708; --danger: #b42318; --info: #175cd3; --soft: #f2f4f7; }
+main.wide { max-width: 1280px; }
+h3 { margin: 1rem 0 .5rem; font-size: .95rem; }
+.small { font-size: .8rem; }
+.lead { font-weight: 600; margin: .25rem 0; }
+.card-head, .row-between { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.card-head h1, .card-head h2 { margin: 0; }
+.card-head { margin-bottom: .75rem; }
+.push { margin-left: auto; }
+button:disabled { opacity: .55; cursor: progress; }
+button.small { padding: .25rem .5rem; font-size: .8rem; }
+button.ok { background: var(--ok); }
+button.secondary.danger { color: var(--danger); border-color: #fecdca; }
+.actions { display: flex; gap: .35rem; flex-wrap: wrap; }
+ul.plain, ol.timeline, ul.mini-timeline, ul.kv { list-style: none; margin: 0; padding: 0; }
+ul.plain li { padding: .35rem 0; border-top: 1px solid var(--border); }
+a { color: var(--info); }
+
+/* Badges: b- severity, s- incident status, r- unit status, st- responder stage */
+.badge { display: inline-block; padding: .05rem .45rem; border-radius: 999px; font-size: .72rem; font-weight: 600;
+         letter-spacing: .02em; background: var(--soft); color: var(--muted); white-space: nowrap; vertical-align: middle; }
+.b-CRITICAL { background: #fee4e2; color: #912018; }
+.b-HIGH { background: #ffead5; color: #93370d; }
+.b-MEDIUM { background: #fef7c3; color: #854a0e; }
+.b-LOW { background: #e0f2fe; color: #026aa2; }
+.s-REPORTED { background: #fee4e2; color: #912018; }
+.s-VERIFIED { background: #ffead5; color: #93370d; }
+.s-DISPATCHED { background: #e0eaff; color: #2d31a6; }
+.s-IN_PROGRESS { background: #f4ebff; color: #6941c6; }
+.s-RESOLVED, .r-AVAILABLE { background: #dcfae6; color: #085d3a; }
+.s-CANCELLED, .r-OFFLINE, .r-OUT_OF_SERVICE { background: var(--soft); color: var(--muted); }
+.r-BUSY { background: #e0eaff; color: #2d31a6; }
+.st-REJECTED, .st-AWAITING_UNITS { background: #fef0c7; color: #93370d; }
+.st-ACCEPTED, .st-EN_ROUTE, .st-ON_SCENE { background: #e0eaff; color: #2d31a6; }
+
+.sev-border-CRITICAL { border-left: 4px solid #d92d20; }
+.sev-border-HIGH { border-left: 4px solid #f79009; }
+.sev-border-MEDIUM { border-left: 4px solid #eaaa08; }
+.sev-border-LOW { border-left: 4px solid #0ba5ec; }
+
+/* Toast */
+#toast { position: fixed; top: 1rem; left: 50%; transform: translate(-50%, -150%); background: var(--text); color: #fff;
+         padding: .6rem 1rem; border-radius: 8px; max-width: min(90vw, 480px); transition: transform .2s; z-index: 10; }
+#toast.show { transform: translate(-50%, 0); }
+#toast.error-toast { background: var(--danger); }
+
+/* --- admin ---------------------------------------------------------------------------- */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.span-2 { grid-column: 1 / -1; }
+@media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .6rem; }
+.tile { background: var(--soft); border-radius: 8px; padding: .6rem .75rem; }
+.tile.attention { background: #fff4ed; box-shadow: inset 0 0 0 1px #f9dbaf; }
+.tile-value { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile-label { font-size: .8rem; color: var(--muted); }
+.tile-note { font-size: .75rem; color: var(--muted); }
+.tiles.compact .tile-value { font-size: 1.2rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th { text-align: left; font-weight: 600; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+th, td { padding: .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr.selected td { background: #fff7ed; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg-btn { background: #fff; color: var(--text); border-radius: 0; padding: .3rem .75rem; }
+.seg-btn.on { background: var(--text); color: #fff; }
+ol.timeline li { padding: .4rem 0 .4rem .75rem; border-left: 2px solid var(--border); margin-left: .25rem; }
+.alert-item { padding: .5rem .75rem; margin: .5rem 0; background: var(--soft); border-radius: 6px; display: grid; gap: .2rem; }
+.breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; }
+ul.kv li { display: flex; justify-content: space-between; padding: .2rem 0; border-bottom: 1px dashed var(--border); font-size: .9rem; }
+
+/* --- responder ------------------------------------------------------------------------ */
+.assignment { padding: .75rem 1rem; margin: .75rem 0; background: var(--soft); border-radius: 8px; }
+.assignment-head { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.assignment p { margin: .35rem 0; }
+.assignment .actions { margin: .6rem 0 .25rem; }
+.assignment .actions button { padding: .6rem 1rem; } /* big enough to tap with gloves */
+ul.mini-timeline li { font-size: .8rem; color: var(--muted); }
+
+/* --- citizen: shelters ---------------------------------------------------------------- */
+.shelter { padding: .6rem 0; border-top: 1px solid var(--border); display: grid; gap: .25rem; }
+.shelter:first-child { border-top: none; }
+.free { color: var(--ok); font-weight: 600; white-space: nowrap; }
+.meter { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--ok); }
+.meter .w-0 { width: 0; } .meter .w-1 { width: 10%; } .meter .w-2 { width: 20%; } .meter .w-3 { width: 30%; }
+.meter .w-4 { width: 40%; } .meter .w-5 { width: 50%; } .meter .w-6 { width: 60%; } .meter .w-7 { width: 70%; background: #eaaa08; }
+.meter .w-8 { width: 80%; background: #f79009; } .meter .w-9 { width: 90%; background: #d92d20; } .meter .w-10 { width: 100%; background: #d92d20; }
