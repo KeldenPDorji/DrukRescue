@@ -40,6 +40,13 @@ def test_status_changes(client, bus):
     assert messages[1] == "The rescue team is on the way."
 
 
+def test_rejected_assignment_tells_citizen_another_team_is_coming(client, bus):
+    bus.deliver("incident.status_changed", {**INCIDENT, "status": "VERIFIED", "from_status": "DISPATCHED",
+                                            "stage": "REJECTED"})
+    [n] = client.get("/notifications/me", headers=CITIZEN).json()
+    assert n["message"] == "The assigned team cannot take your case. We are assigning another team."
+
+
 def test_alerts_reach_everyone(client, bus):
     bus.deliver("alert.issued", {"title": "Flash flood warning", "message": "Move to higher ground", "district": "Thimphu",
                                  "severity": "CRITICAL"})

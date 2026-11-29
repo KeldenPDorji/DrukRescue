@@ -45,6 +45,13 @@ class Incident(Base):
     timeline: Mapped[list[TimelineEntry]] = relationship(
         back_populates="incident", order_by="TimelineEntry.id", cascade="all, delete-orphan"
     )
+    rejections: Mapped[list[Rejection]] = relationship(
+        back_populates="incident", order_by="Rejection.id", cascade="all, delete-orphan"
+    )
+
+    @property
+    def rejected_responder_ids(self) -> list[int]:
+        return sorted({r.responder_id for r in self.rejections})
 
 
 class TimelineEntry(Base):
@@ -61,3 +68,22 @@ class TimelineEntry(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     incident: Mapped[Incident] = relationship(back_populates="timeline")
+
+
+class Rejection(Base):
+    """A responder turned down an assignment; Dispatch must not offer them this incident again.
+
+    Its own table (not a column on incidents) so existing databases pick it up via create_all.
+    """
+
+    __tablename__ = "incident_rejections"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+    responder_id: Mapped[int] = mapped_column(Integer)
+    responder_user_id: Mapped[str] = mapped_column(String(64))
+    vehicle_id: Mapped[int | None] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    incident: Mapped[Incident] = relationship(back_populates="rejections")
