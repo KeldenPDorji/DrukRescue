@@ -40,8 +40,8 @@ lets the shelter pods reach Location.
 
 ## Done when
 
-- [ ] All endpoints work, with tests in `tests/` (happy path, validation, 403 for citizens on writes, 404s)
-- [ ] `nearby` excludes closed and full shelters
-- [ ] `scripts/seed.py` seeds a few shelters (uncomment the shelter block)
+- [x] All endpoints work, with tests in `tests/` (happy path, validation, 403 for citizens on writes, 404s)
+- [x] `nearby` excludes closed and full shelters
+- [x] `scripts/seed.py` seeds a few shelters (uncomment the shelter block)
 - [ ] The citizen page in the frontend shows the 3 nearest shelters (coordinate with B3)
-- [ ] Optional: a `drukrescue_shelter_free_beds{district}` gauge (see `register_scrape_time_gauge` in Responder)
+- [x] Optional: a `drukrescue_shelter_free_beds{district}` gauge (see `register_scrape_time_gauge` in Responder)

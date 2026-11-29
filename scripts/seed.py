@@ -46,6 +46,14 @@ VEHICLES = [
     ("BP-3-A0001", "AMBULANCE", "Punakha", 27.5900, 89.8780),
     ("BP-3-R0001", "RESCUE", "Wangdue Phodrang", 27.4850, 89.9000),
 ]
+# (name, district, lat, lng, capacity, contact_phone)
+SHELTERS = [
+    ("Babesa Higher Secondary School", "Thimphu", 27.4420, 89.6460, 250, "+975 2 351 001"),
+    ("Changlimithang Stadium Hall", "Thimphu", 27.4660, 89.6400, 400, "+975 2 322 002"),
+    ("Dechencholing Community Hall", "Thimphu", 27.5100, 89.6330, 120, None),
+    ("Paro Higher Secondary School", "Paro", 27.4290, 89.4170, 200, "+975 8 271 003"),
+    ("Punakha Dzong Hall", "Punakha", 27.5810, 89.8630, 150, None),
+]
 
 
 def read_dotenv() -> dict[str, str]:
@@ -115,7 +123,13 @@ def main() -> None:
         api.call("POST", "/vehicles", {"registration": registration, "kind": kind, "district": district, "lat": lat, "lng": lng})
     print(f"Vehicles: {len(VEHICLES)}")
 
-    # TODO(B2): seed shelters once the Shelter service is implemented.
+    existing = {s["name"] for s in api.call("GET", "/shelters")}
+    for name, district, lat, lng, capacity, phone in SHELTERS:
+        if name not in existing:
+            api.call("POST", "/shelters", {"name": name, "district": district, "lat": lat, "lng": lng,
+                                           "capacity": capacity, "contact_phone": phone})
+    print(f"Shelters: {len(SHELTERS)}")
+
     # TODO(D1): seed resource stock once the Resource service is implemented.
 
     citizen = api.call("POST", "/auth/register", {"name": "Demo Citizen", "email": "citizen@drukrescue.bt",
