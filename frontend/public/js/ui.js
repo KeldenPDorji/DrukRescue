@@ -70,13 +70,17 @@ export function unavailable(err, what) {
   return err?.message || `Could not load ${what.toLowerCase()}.`;
 }
 
-export function currentPosition(fallback) {
+// The browser's own timeout only starts after the user answers the permission prompt,
+// so a prompt that is ignored would wait forever: fall back after `waitMs` regardless.
+export function currentPosition(fallback, waitMs = 6000) {
   return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve({ ...fallback, approximate: true });
+    const approx = () => resolve({ ...fallback, approximate: true });
+    if (!navigator.geolocation) return approx();
+    const timer = setTimeout(approx, waitMs);
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => resolve({ ...fallback, approximate: true }),
-      { timeout: 5000, maximumAge: 60000 },
+      (p) => { clearTimeout(timer); resolve({ lat: p.coords.latitude, lng: p.coords.longitude }); },
+      () => { clearTimeout(timer); approx(); },
+      { timeout: waitMs, maximumAge: 60000 },
     );
   });
 }

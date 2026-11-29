@@ -15,8 +15,10 @@
 
   <main id="app"></main>
 
-  <aside id="notifications" hidden>
-    <h2>Notifications</h2>
+  <aside id="notifications" class="card" hidden>
+    <button id="notifications-toggle" class="panel-toggle" aria-expanded="true" aria-controls="notification-list">
+      <span>Notifications</span><span id="notification-count" class="badge"></span><span class="chevron" aria-hidden="true"></span>
+    </button>
     <ul id="notification-list"></ul>
   </aside>
 

@@ -111,7 +111,7 @@ async function refreshAlerts() {
     card.hidden = alerts.length === 0;
     document.getElementById("alerts").innerHTML = alerts.map((a) => `
       <div class="alert-item sev-border-${esc(a.severity)}">
-        <strong>${esc(a.title)}</strong> ${badge(a.severity)}
+        <div class="row-between"><strong>${esc(a.title)}</strong>${badge(a.severity)}</div>
         <div>${esc(a.message)}</div>
         <div class="muted small">${esc(a.district || "Nationwide")} · ${esc(ago(a.issued_at))}</div>
       </div>`).join("");
