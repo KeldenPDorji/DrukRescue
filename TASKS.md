@@ -7,7 +7,7 @@ open a branch per task (`feat/B1-alert-service`), and tick the boxes in your PR.
 | | Name | Services you own & must explain in the viva | Platform area |
 |---|---|---|---|
 | **A** | Dupchu Wangmo | Gateway ✅, Auth ✅, User ✅, **Audit** | Security (JWT, NetworkPolicy, Secrets) |
-| **B** | _______ | Incident ✅, Notification ✅, **Alert**, **Shelter** | Helm library chart ✅ + **frontend** |
+| **B** | Kinley Palden | Incident ✅, Notification ✅, **Alert**, **Shelter** | Helm library chart ✅ + **frontend** |
 | **C** | _______ | Dispatch ✅, Location ✅, Responder ✅, Vehicle ✅ | **Autoscaling + load testing** |
 | **D** | Kelden Phuntsho Dorji | **Resource**, **Weather**, **Analytics** | **GitOps (CI + ArgoCD) + observability** |
 

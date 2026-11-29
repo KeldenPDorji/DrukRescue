@@ -90,12 +90,22 @@ The incident stays `VERIFIED`; an admin can re-dispatch.
 Units were assigned to an incident that had been cancelled in the meantime:
 `{ "incident_id", "assigned_responder_id", "assigned_vehicle_id", "reason" }`. Dispatch frees them.
 
-### `alert.issued` (alert, to be built in TASKS.md B1)
+### `alert.issued` (alert)
 
 ```json
 { "alert_id": 1, "title": "Flash flood warning", "message": "Move to higher ground", "district": "Thimphu",
   "severity": "CRITICAL", "issued_by": "<admin user id>", "expires_at": "… or null" }
 ```
+
+`district: null` means nationwide. Notification turns it into a notification for every user.
+
+### `alert.cancelled` (alert)
+
+```json
+{ "alert_id": 1, "district": "Thimphu", "cancelled_by": "<admin user id>", "cancelled_at": "…" }
+```
+
+Published once per alert (a second cancel is a 409). Only Audit consumes it today.
 
 ## Rules for consumers
 
