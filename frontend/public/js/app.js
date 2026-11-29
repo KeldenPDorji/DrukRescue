@@ -45,19 +45,22 @@ function renderLogin() {
 
 const COLLAPSED_KEY = "drukrescue.notifications.collapsed"; // UI preference only, never tokens
 
-function startNotifications() {
+function startNotifications(role) {
   const panel = document.getElementById("notifications");
   const list = document.getElementById("notification-list");
   const toggle = document.getElementById("notifications-toggle");
   const setCollapsed = (collapsed) => {
     panel.classList.toggle("collapsed", collapsed);
     toggle.setAttribute("aria-expanded", String(!collapsed));
-    try { localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : ""); } catch { /* private mode */ }
   };
-  let saved = "";
-  try { saved = localStorage.getItem(COLLAPSED_KEY) || ""; } catch { /* private mode */ }
-  setCollapsed(saved === "1");
-  toggle.addEventListener("click", () => setCollapsed(!panel.classList.contains("collapsed")));
+  let saved = null;
+  try { saved = localStorage.getItem(COLLAPSED_KEY); } catch { /* private mode */ }
+  // Admins see everything in the incidents table already, so their panel starts collapsed.
+  setCollapsed(saved === null ? role === "ADMIN" : saved === "1");
+  toggle.addEventListener("click", () => {
+    setCollapsed(!panel.classList.contains("collapsed"));
+    try { localStorage.setItem(COLLAPSED_KEY, panel.classList.contains("collapsed") ? "1" : "0"); } catch { /* private mode */ }
+  });
   panel.hidden = false;
   poll(async () => {
     const items = await api("/notifications/me?limit=10").catch(() => []);
@@ -79,7 +82,7 @@ function start() {
   document.getElementById("whoami").textContent = `${s.user.name} · ${s.user.role}`;
   logout.hidden = false;
   logout.onclick = () => { clearSession(); location.reload(); };
-  startNotifications();
+  startNotifications(s.user.role);
   VIEWS[s.user.role](app, s.user);
 }
 
