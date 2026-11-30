@@ -48,6 +48,11 @@ bus = create_event_bus("incident")
 AUTO_VERIFY = env_bool("AUTO_VERIFY", False)
 
 INCIDENTS_CREATED = Counter("drukrescue_incidents_created_total", "Incidents reported", ["type", "severity"])
+# Start every series at 0. Prometheus can't see a jump from "doesn't exist" to 5, so without this the first reports of each
+# type are missing from the dashboard (in a burst that is most of them).
+for _type in IncidentType:
+    for _severity in Severity:
+        INCIDENTS_CREATED.labels(_type, _severity)
 
 
 # --- request bodies -----------------------------------------------------------------------

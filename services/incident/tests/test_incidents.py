@@ -1,7 +1,10 @@
+import subprocess
+import sys
+
 import pytest
 from conftest import ADMIN, CITIZEN, FLOOD, OTHER_CITIZEN, RESPONDER
 
-from app.lifecycle import Status, can_transition
+from app.lifecycle import IncidentType, Severity, Status, can_transition
 
 
 def report(client, headers=CITIZEN, **overrides):
@@ -134,6 +137,15 @@ def test_auto_verify(client, bus, monkeypatch):
     monkeypatch.setattr(main, "AUTO_VERIFY", True)
     assert report(client)["status"] == "VERIFIED"
     assert len(bus.sent("dispatch.requests")) == 1
+
+
+def test_every_type_and_severity_is_exported_before_the_first_report():
+    # In a fresh process: the counters are global, so other tests' reports would hide a missing one.
+    script = "import app.main; from prometheus_client import generate_latest as g; print(g().decode())"
+    out = subprocess.run([sys.executable, "-W", "ignore", "-c", script], capture_output=True, text=True, timeout=60).stdout  # noqa: S603
+    lines = [line for line in out.splitlines() if line.startswith("drukrescue_incidents_created_total{")]
+    assert len(lines) == len(IncidentType) * len(Severity)
+    assert all(line.endswith(" 0.0") for line in lines)
 
 
 def test_active_metric(client):

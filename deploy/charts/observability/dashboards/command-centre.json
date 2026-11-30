@@ -368,7 +368,10 @@
               }
             ]
           },
-          "unit": "percentunit"
+          "unit": "percentunit",
+          "custom": {
+            "axisSoftMax": 0.1
+          }
         },
         "overrides": []
       },
