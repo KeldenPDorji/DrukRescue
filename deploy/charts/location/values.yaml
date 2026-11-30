@@ -9,4 +9,4 @@ rabbitmq: {enabled: false}
 redis: {enabled: false}
 jwt: {enabled: false}
 networkPolicy:
-  allowFrom: [dispatch]
+  allowFrom: [dispatch, shelter]
