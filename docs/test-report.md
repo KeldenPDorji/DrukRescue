@@ -46,6 +46,11 @@ All 14 alert rules load in Prometheus; the platform, GitOps and supplies rules a
 | Messages waiting | 0 | 96 | 92 | 86 | 78 | 72 | 54 | 36 | 22 | 6 | 0 | 0 | 0 |
 | Desired pods | 2 | 2 | 2 | 2 | 6 | 6 | 6 | 6 | 6 | 6 | 6 | 4 | 2 |
 
+![Grafana: messages waiting and Dispatch replicas during the burst](images/autoscaling.png)
+
+Grafana's peak is lower than the table's (88 instead of 96) because Prometheus samples every 15 s; the table was read from
+RabbitMQ every 3-4 s. The "dispatch replicas" line is hidden behind "HPA desired": they had the same values.
+
 **Discussion.** Two pods drain about 0.8 messages/s, so 100 reports would take about 125 s. With six pods the measured
 rate is about 2.2 messages/s, close to the theoretical 2.4. The first 20 s are the reaction time: Prometheus scrapes
 every 15 s and the HPA evaluates every 15 s.
@@ -73,6 +78,13 @@ ArgoCD was told to refresh right after each push; without that it polls Git ever
 
 Every dashboard query returns data and all 46 scrape targets are up. One exemplar on the time-to-dispatch panel led to a
 trace across 9 services, and that trace id to the matching log lines in Loki.
+
+![One request in Tempo: 118 spans across 9 services](images/trace.png)
+
+## Web app
+
+The whole demo story was clicked through in a real browser (headless Chromium) as citizen, admin and responder: register,
+report, verify, automatic dispatch, area alert, accept, en route, on scene, resolved. All checks passed, with no browser errors.
 
 ## Security and data
 

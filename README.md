@@ -26,6 +26,20 @@ Team: Dupchu Wangmo · Kinley Palden · Kelden Phuntsho Dorji · Tshering Wangpo
 
 Measured results: [`docs/test-report.md`](docs/test-report.md). What comes next: [`TASKS.md`](TASKS.md#next-after-the-presentation).
 
+## Screenshots
+
+| Command Centre | Responder |
+|---|---|
+| ![Command Centre: incidents, teams and area alerts](docs/images/command-centre.png) | ![Responder: assignment with accept, en route and on scene](docs/images/responder.png) |
+
+| A citizen follows a report live | 100 reports at once: Dispatch scales 2 → 6 → 2 on queue depth |
+|---|---|
+| ![Citizen: report progress from reported to resolved](docs/images/citizen.png) | ![Grafana: messages waiting and Dispatch replicas over time](docs/images/autoscaling.png) |
+
+| One request traced across 9 services (Tempo) | Cluster Health (Grafana) |
+|---|---|
+| ![Tempo trace from the gateway through incident, audit, analytics and notification](docs/images/trace.png) | ![Cluster Health dashboard](docs/images/cluster-health.png) |
+
 ## Quick start (laptop, no Kubernetes)
 
 Needs Docker and Python 3.12+.

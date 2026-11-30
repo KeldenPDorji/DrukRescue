@@ -9,7 +9,7 @@ and slide numbers. Change the header text from "Project Proposal" to "Final Pres
 - Past tense and results, not plans: "Dispatch scaled 2 → 6", not "will scale".
 - Use only the numbers in this file. They come from [test-report.md](test-report.md). Don't round, add or estimate.
 - Few words per slide. Diagrams and big numbers over bullet lists.
-- Leave an empty, labelled box wherever it says **[screenshot]**. The team adds the real pictures. Never draw a fake one.
+- The pictures are real screenshots in [docs/images](images). Use them as they are: crop if needed, never redraw or edit them.
 - 15 slides, about 10 minutes plus the live demo.
 
 ## Slides
@@ -32,7 +32,8 @@ and slide numbers. Change the header text from "Project Proposal" to "Final Pres
 - Citizen: report with location, track status live, receive alerts, find the nearest shelters
 - Responder: accept or reject assignments, share location and status, update progress
 - Command Centre: verify incidents, see teams and vehicles, send area alerts, view analytics
-- Keep the lifecycle arrows. **[screenshot: Command Centre]**
+- Keep the lifecycle arrows. Picture: [command-centre.png](images/command-centre.png)
+  (optional, small: [citizen.png](images/citizen.png) and [responder.png](images/responder.png))
 
 **5. 15 independent microservices.** Old slide 5. Change Notification to "In-app messages". Keep the five
 "what makes it independent" cards, with "Own scaling: own replicas and probes; autoscaling on Dispatch".
@@ -54,7 +55,8 @@ keep Deployment, Service, ConfigMap, Secret ref, NetworkPolicy and ServiceMonito
 - Broken image: rollout stalled, old pods answered 25 of 25 requests
 
 **10. Autoscaling (the headline).** Old slide 10 with the real settings, `averageValue: "10"` and "100 reports in one burst".
-Line chart from this data, plus **[screenshot: Grafana queue depth vs replicas]**:
+Picture: [autoscaling.png](images/autoscaling.png). Next to it, a line chart from this data (the picture peaks at 88 instead of 96
+because Grafana samples every 15 s, so don't print a peak number on it):
 
 | Seconds | 0 | 8 | 15 | 22 | 26 | 30 | 37 | 45 | 52 | 59 | 63 | 162 | 176 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -63,7 +65,8 @@ Line chart from this data, plus **[screenshot: Grafana queue depth vs replicas]*
 
 Keep the "Why not CPU?" line.
 
-**11. Dashboards and observability.** Old slide 9, shortened. **[screenshot: Cluster Health]** **[screenshot: trace in Tempo]**
+**11. Dashboards and observability.** Old slide 9, shortened. Pictures: [cluster-health.png](images/cluster-health.png)
+and [trace.png](images/trace.png).
 Caption: 46 of 46 targets up, 14 alert rules.
 
 **12. Results.** Old slide 13 as four big numbers, "target → measured":
