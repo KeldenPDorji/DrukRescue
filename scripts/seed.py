@@ -55,6 +55,17 @@ SHELTERS = [
     ("Punakha Dzong Hall", "Punakha", 27.5810, 89.8630, 150, None),
 ]
 
+# (item, unit, quantity, low_stock_threshold), held in every district below. Punakha starts low on purpose,
+# so the low-stock list and the dashboard have something to show.
+STOCK = [
+    ("MEDICAL_KIT", "kits", 120, 30),
+    ("BLANKET", "pcs", 500, 100),
+    ("WATER", "litres", 4000, 1000),
+    ("FOOD", "packs", 900, 200),
+    ("TENT", "pcs", 60, 15),
+]
+STOCK_DISTRICTS = {"Thimphu": 1.0, "Paro": 0.6, "Punakha": 0.2, "Wangdue Phodrang": 0.4}
+
 
 def read_dotenv() -> dict[str, str]:
     env_file = ROOT / ".env"
@@ -130,7 +141,11 @@ def main() -> None:
                                            "capacity": capacity, "contact_phone": phone})
     print(f"Shelters: {len(SHELTERS)}")
 
-    # TODO(D1): seed resource stock once the Resource service is implemented.
+    for district, share in STOCK_DISTRICTS.items():
+        for item, unit, quantity, threshold in STOCK:
+            api.call("POST", "/resources", {"item": item, "district": district, "quantity": int(quantity * share),
+                                            "unit": unit, "low_stock_threshold": threshold})
+    print(f"Resources: {len(STOCK_DISTRICTS) * len(STOCK)} stock entries")
 
     citizen = api.call("POST", "/auth/register", {"name": "Demo Citizen", "email": "citizen@drukrescue.bt",
                                                   "password": demo_password})

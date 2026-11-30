@@ -3,6 +3,13 @@
 # Secrets never live in Git (rescue.md section 11). Run once per cluster; re-running is a no-op.
 set -euo pipefail
 
+# These commands must never reach a real cluster that happens to be the current kubectl context.
+case "$(kubectl config current-context 2>/dev/null)" in
+  kind-*) ;;
+  *) echo "Refusing to run: the kubectl context is '$(kubectl config current-context 2>/dev/null)', not a Kind cluster."
+     echo "Switch with: kubectl config use-context kind-drukrescue"; exit 1 ;;
+esac
+
 APP_NS=drukrescue
 DATA_NS=data
 MON_NS=monitoring

@@ -1,4 +1,4 @@
-# Analytics service (scaffold, task **D3**)
+# Analytics service (task **D3**, implemented)
 
 Builds its own read model from events. It never queries another service's database
 (that's the "own data" rule), and serves statistics to the command centre.
@@ -35,6 +35,6 @@ Events can arrive **out of order or twice**. Upsert by `incident_id` and only mo
 
 ## Done when
 
-- [ ] Consumer stores facts idempotently (test: deliver the same event twice, see `bus.deliver` in the Incident tests)
-- [ ] `/analytics/stats` returns the shape above, with tests
-- [ ] The admin page in the frontend shows the stats (coordinate with B3)
+- [x] Consumer stores facts idempotently (test: deliver the same event twice, see `bus.deliver` in the Incident tests)
+- [x] `/analytics/stats` returns the shape above, with tests
+- [x] The admin page in the frontend shows the stats (coordinate with B3)

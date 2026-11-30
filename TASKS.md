@@ -47,7 +47,7 @@ If the spec is unclear, ask in the group chat instead of guessing.
 
 - Service template `libs/common/drukcommon`: health/readiness, Prometheus metrics with exemplars, OpenTelemetry, JSON logs with trace ids, DB per schema, RabbitMQ events (durable, acked, dead-lettered, traced), identity/RBAC helpers
 - 9 services implemented with tests: gateway, auth, user, incident, dispatch, location, notification, responder, vehicle
-- 6 services scaffolded (boot, health, metrics, DB schema, chart, ArgoCD app): shelter, resource, alert, weather, analytics, audit
+- 6 services scaffolded, since implemented (A1, B1, B2, D1-D3): shelter, resource, alert, weather, analytics, audit
 - Helm library chart + 16 service charts; platform chart (PostgreSQL/RabbitMQ/Redis); dev and demo envs; Dispatch HPA on queue depth
 - ArgoCD app-of-apps (services, platform, kube-prometheus-stack, Loki, Tempo, Alloy, prometheus-adapter)
 - GitHub Actions: change detection, lint, tests, Helm render, image build/push to GHCR, GitOps tag bump
@@ -57,50 +57,63 @@ If the spec is unclear, ask in the group chat instead of guessing.
 ## Person A: Security
 
 - [x] **A1 · Audit service.** Spec: [`services/audit/README.md`](services/audit/README.md)
-- [ ] **A2 · Prove the NetworkPolicies work on Kind.** From a throwaway pod in `drukrescue`, show that `curl incident:8000/healthz` is refused,
+- [x] **A2 · Prove the NetworkPolicies work on Kind.** From a throwaway pod in `drukrescue`, show that `curl incident:8000/healthz` is refused,
       while the gateway (and dispatch) can reach it. Check that Kind's CNI enforces policies (recent Kind versions do via kindnet; if not, document it).
       Write the commands and the expected output into `docs/runbook.md`.
-- [ ] **A3 · Auth extras.** `POST /auth/password` (change password, needs the old one) and lockout after N failed logins (Redis counter in the gateway or a table in auth). Tests.
-- [ ] **A4 · Security write-up.** One page for the report: threat model (who attacks what), and how each control in `docs/architecture.md#security` answers it. How to rotate the JWT secret.
+- [x] **A3 · Auth extras.** `POST /auth/password` (change password, needs the old one) and lockout after N failed logins (Redis counter in the gateway or a table in auth). Tests.
+- [x] **A4 · Security write-up.** One page for the report: threat model (who attacks what), and how each control in `docs/architecture.md#security` answers it. How to rotate the JWT secret.
 
 ## Person B: Frontend + Alert/Shelter
 
-- [ ] **B1 · Alert service.** Spec: [`services/alert/README.md`](services/alert/README.md) (Notification already consumes `alert.issued`)
-- [ ] **B2 · Shelter service.** Spec: [`services/shelter/README.md`](services/shelter/README.md)
-- [ ] **B3 · Frontend views.** Responder view, admin (Command Centre) view, shelters/alerts cards on the citizen view.
+- [x] **B1 · Alert service.** Spec: [`services/alert/README.md`](services/alert/README.md) (Notification already consumes `alert.issued`)
+- [x] **B2 · Shelter service.** Spec: [`services/shelter/README.md`](services/shelter/README.md)
+- [x] **B3 · Frontend views.** Responder view, admin (Command Centre) view, shelters/alerts cards on the citizen view.
       Spec: [`frontend/README.md`](frontend/README.md)
-- [ ] **B4 · Responder accept/reject.** `POST /incidents/{id}/reject` (assigned responder only): move `DISPATCHED → VERIFIED`
+- [x] **B4 · Responder accept/reject.** `POST /incidents/{id}/reject` (assigned responder only): move `DISPATCHED → VERIFIED`
       (add it to `TRANSITIONS`), publish `dispatch.release_requested`, re-queue with `excluded_responder_ids: [<responder id>]`.
       `ACCEPTED` already exists as a progress stage. Tests in `services/incident/tests`.
 
 ## Person C: Autoscaling + load testing
 
-- [ ] **C1 · Burst load test.** Finish [`loadtest/burst.js`](loadtest/burst.js): 100 reports in under 60 s, verified (AUTO_VERIFY or admin),
+- [x] **C1 · Burst load test.** Finish [`loadtest/burst.js`](loadtest/burst.js): 100 reports in under 60 s, verified (AUTO_VERIFY or admin),
       enough seeded units, summary saved to `loadtest/results/`. Write the result section of the test report.
 - [ ] **C2 · Autoscaling on the cluster.** Switch to `env: demo` (in `deploy/argocd/apps/values.yaml`, via Git).
       Check `kubectl get --raw "/apis/external.metrics.k8s.io/v1beta1/namespaces/drukrescue/rabbitmq_queue_messages_ready?labelSelector=queue%3Ddispatch.requests"`,
       then run the burst and capture 2 → 6 → 2 in Grafana (screenshot for the report).
       If prometheus-adapter fights you for more than a day, add a KEDA `ScaledObject` (RabbitMQ scaler) to the dispatch chart behind a `keda.enabled` flag.
-- [ ] **C3 · Manual dispatch.** Implement `POST /dispatch/manual {incident_id, responder_id, vehicle_id}` (admin): claim both (409 if taken),
+      **Status:** 2 → 6 → 2 measured on Kind (test report). Left: the Grafana screenshot from the real cluster.
+- [x] **C3 · Manual dispatch.** Implement `POST /dispatch/manual {incident_id, responder_id, vehicle_id}` (admin): claim both (409 if taken),
       publish `dispatch.assigned`. Reuse `claim_first`/`release`. Tests in `services/dispatch/tests`.
-- [ ] **C4 · Self-healing + zero-downtime evidence.** Demo steps 8 and 9: script `kubectl delete pod` and measure time to Ready (< 30 s);
+- [x] **C4 · Self-healing + zero-downtime evidence.** Demo steps 8 and 9: script `kubectl delete pod` and measure time to Ready (< 30 s);
       run k6 at low rate during a rolling update and show 0 failed requests.
 
 ## Person D: GitOps + observability
 
-- [ ] **D1 · Resource service.** Spec: [`services/resource/README.md`](services/resource/README.md)
-- [ ] **D2 · Weather service.** Spec: [`services/weather/README.md`](services/weather/README.md)
-- [ ] **D3 · Analytics service.** Spec: [`services/analytics/README.md`](services/analytics/README.md)
-- [ ] **D4 · Dashboards + alerts.** Finish `deploy/charts/observability/dashboards/command-centre.json` (active incidents by severity,
+- [x] **D1 · Resource service.** Spec: [`services/resource/README.md`](services/resource/README.md)
+- [x] **D2 · Weather service.** Spec: [`services/weather/README.md`](services/weather/README.md)
+- [x] **D3 · Analytics service.** Spec: [`services/analytics/README.md`](services/analytics/README.md)
+- [x] **D4 · Dashboards + alerts.** Finish `deploy/charts/observability/dashboards/command-centre.json` (active incidents by severity,
       error rate & latency per service) and create `cluster-health.json` (node CPU/mem, pod restarts, HPA current vs desired,
       PostgreSQL/RabbitMQ health, PVC usage, ArgoCD sync status). Add the missing alert rules. Tip: build in the Grafana UI, then export the JSON into Git.
       Document the metric → trace → log click path (objective c).
 - [ ] **D5 · CI/GitOps hardening.** Add an image vulnerability scan (pinned by SHA) to `.github/workflows/ci.yml`; set up branch protection on
       `main` (PRs + green CI) while still letting the bump job push (or switch it to opening a PR); make the GHCR packages public
       or add an imagePullSecret; rehearse demo steps 9–10 (image tag change in Git → rollout; `git revert` → rollback).
+      **Status:** scan, Intel + ARM images and public packages done; rollout and rollback rehearsed. Left: run
+      `scripts/protect-main.sh --apply` once `ci-ok` is on `main`.
 
 ## Everyone (week 7)
 
-- [ ] `docs/runbook.md`: fill in the TODO sections
-- [ ] Test report: unit tests (`make test`), load test (C1), autoscaling (C2), self-healing (C4)
+- [x] `docs/runbook.md`: fill in the TODO sections
+- [x] Test report ([docs/test-report.md](docs/test-report.md)): unit tests (`make test`), load test (C1), autoscaling (C2), self-healing (C4)
 - [ ] Two full dry runs of the demo script (rescue.md section 15) without help
+
+## Next, after the presentation
+
+In the order we plan to do them:
+
+1. Command Centre screens for supplies, weather and manual dispatch (the APIs exist)
+2. Responders can request supplies from the field
+3. Photo upload with a report (the API stores a link today)
+4. SMS / email delivery behind the Notification service
+5. TLS at the ingress, two replicas for every service on a bigger host, and KEDA as a second autoscaling option

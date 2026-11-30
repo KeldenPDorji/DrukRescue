@@ -1,29 +1,65 @@
 {
   "uid": "drukrescue-command-centre",
   "title": "DrukRescue · Command Centre",
-  "tags": ["drukrescue"],
+  "tags": [
+    "drukrescue"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
-  "time": { "from": "now-30m", "to": "now" },
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
   "panels": [
     {
       "id": 1,
       "type": "timeseries",
       "title": "Dispatch queue depth vs Dispatch replicas",
       "description": "The autoscaling demo: queue grows -> replicas go 2 -> 6 -> queue drains -> scale down after 2 min.",
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 9 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum(rabbitmq_queue_messages_ready{queue=\"dispatch.requests\"})", "legendFormat": "messages waiting" },
-        { "refId": "B", "expr": "max(kube_deployment_status_replicas{namespace=\"drukrescue\", deployment=\"dispatch\"})", "legendFormat": "dispatch replicas" },
-        { "refId": "C", "expr": "max(kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"drukrescue\", horizontalpodautoscaler=\"dispatch\"})", "legendFormat": "HPA desired" }
+        {
+          "refId": "A",
+          "expr": "sum(rabbitmq_queue_messages_ready{queue=\"dispatch.requests\"})",
+          "legendFormat": "messages waiting"
+        },
+        {
+          "refId": "B",
+          "expr": "max(kube_deployment_status_replicas{namespace=\"drukrescue\", deployment=\"dispatch\"})",
+          "legendFormat": "dispatch replicas"
+        },
+        {
+          "refId": "C",
+          "expr": "max(kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"drukrescue\", horizontalpodautoscaler=\"dispatch\"})",
+          "legendFormat": "HPA desired"
+        }
       ],
       "fieldConfig": {
         "defaults": {},
         "overrides": [
-          { "matcher": { "id": "byRegexp", "options": ".*replicas|HPA desired" }, "properties": [ { "id": "custom.axisPlacement", "value": "right" } ] }
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*replicas|HPA desired"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
         ]
       }
     },
@@ -31,40 +67,407 @@
       "id": 2,
       "type": "timeseries",
       "title": "Incidents reported per minute, by type",
-      "gridPos": { "x": 0, "y": 9, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
-        { "refId": "A", "expr": "sum by (type) (rate(drukrescue_incidents_created_total[2m])) * 60", "legendFormat": "{{type}}" }
+        {
+          "refId": "A",
+          "expr": "sum by (type) (rate(drukrescue_incidents_created_total[2m])) * 60",
+          "legendFormat": "{{type}}"
+        }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
       "title": "Time to dispatch (p50 / p95)",
-      "gridPos": { "x": 12, "y": 9, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
       "targets": [
-        { "refId": "A", "expr": "histogram_quantile(0.5, sum by (le) (rate(drukrescue_time_to_dispatch_seconds_bucket[5m])))", "legendFormat": "p50", "exemplar": true },
-        { "refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(drukrescue_time_to_dispatch_seconds_bucket[5m])))", "legendFormat": "p95", "exemplar": true }
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(drukrescue_time_to_dispatch_seconds_bucket[5m])))",
+          "legendFormat": "p50",
+          "exemplar": true
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(drukrescue_time_to_dispatch_seconds_bucket[5m])))",
+          "legendFormat": "p95",
+          "exemplar": true
+        }
       ]
     },
     {
       "id": 4,
       "type": "stat",
       "title": "Units available",
-      "gridPos": { "x": 0, "y": 17, "w": 12, "h": 5 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Responders and vehicles that Dispatch can assign right now. max(), because every replica reports the same database count.",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "green",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "textMode": "value_and_name"
+      },
       "targets": [
-        { "refId": "A", "expr": "max by (kind) (drukrescue_units_available)", "legendFormat": "{{kind}}" }
+        {
+          "refId": "A",
+          "expr": "max by (kind) (drukrescue_units_available)",
+          "legendFormat": "{{kind}}"
+        }
       ]
     },
     {
       "id": 5,
-      "type": "text",
-      "title": "TODO (D4)",
-      "gridPos": { "x": 12, "y": 17, "w": 12, "h": 5 },
-      "options": { "mode": "markdown", "content": "Still to add (TASKS.md D4):\n\n- Active incidents by severity (`drukrescue_incidents_active`)\n- Error rate & latency per service (`http_requests_total`, `http_request_duration_seconds`)\n\nThen build the **Cluster Health** dashboard (`cluster-health.json`)." }
+      "type": "bargauge",
+      "title": "Active incidents by severity",
+      "description": "Incidents not yet RESOLVED or CANCELLED.",
+      "gridPos": {
+        "x": 6,
+        "y": 17,
+        "w": 10,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CRITICAL"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HIGH"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MEDIUM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "LOW"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (severity) (drukrescue_incidents_active)",
+          "legendFormat": "{{severity}}",
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Low-stock supplies",
+      "description": "From the Resource service. Details: GET /api/resources/low-stock.",
+      "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 8,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(drukrescue_resource_low_stock)",
+          "legendFormat": "entries at or below threshold"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Error rate per service (5xx)",
+      "description": "Share of requests answered with a 5xx. The DrukRescueHighErrorRate alert fires above 5% for 5 minutes.",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (service) (rate(http_requests_total{status=~\"5..\"}[5m])) or 0 * sum by (service) (rate(http_requests_total[5m]))) / (sum by (service) (rate(http_requests_total[5m])) > 0)",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Latency per service (p95)",
+      "description": "Click a diamond (exemplar) to open that exact request's trace in Tempo. Walkthrough: docs/observability.md.",
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(http_request_duration_seconds_bucket{route!~\"/healthz|/readyz|/metrics\"}[5m])))",
+          "legendFormat": "{{service}}",
+          "exemplar": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Requests per second, per service",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service) (rate(http_requests_total{route!~\"/healthz|/readyz|/metrics\"}[2m]))",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Dispatch outcomes per minute",
+      "description": "assigned / manual = a team was sent. unassigned = Dispatch gave up after DISPATCH_MAX_ATTEMPTS.",
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(drukrescue_dispatch_outcomes_total[2m])) * 60",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
     }
   ]
 }

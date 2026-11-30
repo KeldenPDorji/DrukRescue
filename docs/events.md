@@ -28,8 +28,8 @@ The W3C `traceparent` header travels in the AMQP message headers, so one trace s
 | `dispatch.releases` | dispatch | `incident.status_changed`, `dispatch.release_requested` |
 | `incident.dispatch-results` | incident | `dispatch.assigned`, `dispatch.unassigned` |
 | `notification.events` | notification | `incident.created`, `incident.status_changed`, `dispatch.assigned`, `alert.issued` |
-| `analytics.events` | analytics (scaffold) | `incident.created`, `incident.status_changed`, `dispatch.assigned` |
-| `audit.events` | audit (scaffold) | `#` (everything) |
+| `analytics.events` | analytics | `incident.created`, `incident.status_changed`, `dispatch.assigned` |
+| `audit.events` | audit | `#` (everything) |
 | `drukrescue.dead-letter` | none (alert fires) | messages that failed twice |
 
 ## Events

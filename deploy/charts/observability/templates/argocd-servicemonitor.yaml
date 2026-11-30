@@ -1,0 +1,18 @@
+# ArgoCD's own metrics (argocd_app_info: sync + health of every Application). The ServiceMonitor lives here and not in
+# ArgoCD's chart because ArgoCD is installed first, before the ServiceMonitor CRD exists.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: argocd-application-controller
+  labels:
+    app.kubernetes.io/part-of: drukrescue
+spec:
+  namespaceSelector:
+    matchNames: [{{ .Values.argocdNamespace | quote }}]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-metrics
+      app.kubernetes.io/component: application-controller
+  endpoints:
+    - port: http-metrics
+      interval: 30s

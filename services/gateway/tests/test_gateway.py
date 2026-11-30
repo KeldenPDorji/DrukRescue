@@ -21,6 +21,7 @@ def test_public_routes_need_no_token(client):
 
 def test_missing_bad_or_expired_token(client):
     assert client.get("/api/incidents").status_code == 401
+    assert client.post("/api/auth/password").status_code == 401
     assert client.get("/api/incidents", headers={"Authorization": "Bearer nonsense"}).status_code == 401
     assert client.get("/api/incidents", headers=token_for("CITIZEN", ttl=-1)).json()["detail"] == "Token expired"
 
@@ -49,6 +50,7 @@ def test_identity_headers_are_replaced_not_trusted(client):
         ("CITIZEN", "post", "/api/alerts", 403),
         ("CITIZEN", "get", "/api/audit", 403),
         ("CITIZEN", "post", "/api/incidents", 200),
+        ("CITIZEN", "post", "/api/auth/password", 200),  # any logged-in user (but not public, see below)
     ],
 )
 def test_role_rules(client, role, method, path, status):

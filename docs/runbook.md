@@ -1,15 +1,21 @@
 # Runbook
 
-Operating DrukRescue on the Kind cluster. Sections marked **TODO** are filled in during week 7 (see TASKS.md).
+Operating DrukRescue on the Kind cluster. Measured results are in [test-report.md](test-report.md).
 
 ## Bring-up from zero
 
 ```bash
+echo "127.0.0.1 drukrescue.local" | sudo tee -a /etc/hosts      # once
+make preflight      # tools, Docker memory (about 11 GB for env: demo), ports, images for this CPU
 make kind-up        # Kind (3 nodes) + ingress-nginx + secrets + ArgoCD + root app. Prints the admin passwords once.
-make kind-load      # only if CI hasn't pushed images to GHCR yet
-echo "127.0.0.1 drukrescue.local" | sudo tee -a /etc/hosts
+make kind-load      # only if preflight said the images aren't on GHCR for this CPU
+make demo-check     # repeat until everything is ok (the first time, downloading images takes 15 min or more)
+export ADMIN_EMAIL=admin@drukrescue.bt
+export ADMIN_PASSWORD=$(kubectl -n drukrescue get secret drukrescue-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d)
 make seed BASE=http://drukrescue.local
 ```
+
+The cluster survives a Docker or laptop restart; give it a few minutes and run `make demo-check` again.
 
 ## Where to look
 
@@ -32,6 +38,10 @@ make seed BASE=http://drukrescue.local
 | `password authentication failed for user svc_x` | secrets regenerated after Postgres was initialised | delete the Postgres PVC (`kubectl -n data delete pvc data-postgres-0`) and let it re-init, **or** restore the old secret |
 | Incidents stuck in `VERIFIED` | no free units, or Dispatch down | check `dispatch` logs; free units by resolving incidents; `POST /api/incidents/{id}/redispatch` |
 | HPA shows `<unknown>` for the external metric | adapter can't find the series | see TASKS.md C2; check `rabbitmq_queue_messages_ready{queue="dispatch.requests"}` in Prometheus |
+| Requests freeze for 10 s or more, kindnet logs `failed to set verdict` | kindnet is throttled | re-run the `kindnet resources` lines of `scripts/bootstrap-kind.sh` |
+| Everything slow, probes failing everywhere | Docker is out of memory and swaps | give it more memory, or `env: dev` |
+| `make up`: `password authentication failed` | old `drukrescue_pgdata` volume, new `.env` | `docker compose down -v` (deletes the local data) |
+| `429 Too many requests` on login | 10 logins/min per IP, or 5 wrong passwords | wait a minute (15 min for a locked account) |
 | Messages in `drukrescue.dead-letter` | a consumer failed twice | read the consumer's logs around that time (search `handler failed`) |
 
 ## Rollback
@@ -82,15 +92,43 @@ Output is saved in `loadtest/results/` (`selfheal-*.txt`, `steady-*.txt`). Why i
 (a new pod must be Ready before an old one stops), readiness probe on `/readyz`, a 5 s `preStop` sleep so the Service drops
 the pod before it stops accepting connections, and PDBs + 2 replicas in the demo env.
 
-| Measurement | Result (fill in from loadtest/results/) |
+| Measurement | Result |
 |---|---|
-| Pod deleted → replacement Ready (avg of 3) | _… s_ |
-| Failed requests during rolling update (k6, 5 req/s) | _0 of …_ |
+| Pod deleted → replacement Ready (avg of 3) | 2.9 s (incident), 3.4 s (gateway) |
+| Failed requests during a rollout and a rollback (k6, 5 req/s) | 0 of 552 |
 
-## TODO (week 7)
+## Proving the NetworkPolicies (A2)
 
-- [ ] NetworkPolicy verification commands and expected output (A2)
-- [ ] Secret rotation procedure (A4)
-- [x] Load test procedure + how to read the dashboard (C1/C2)
-- [x] Pod-kill and rolling-update procedures (C4); fill in the measured numbers above
-- [ ] Backup/restore of PostgreSQL (`pg_dump` from the pod) and what happens to RabbitMQ messages on restart
+Kind's network plugin (kindnet) enforces them. A timeout alone could also be broken DNS, so compare the same pod with and
+without the gateway's label:
+
+```bash
+T='curl -s -o /dev/null -m 4 -w "HTTP %{http_code}\n" http://incident:8000/healthz; echo "curl exit $?"'
+kubectl -n drukrescue run nc-plain --rm -i --restart=Never --image=curlimages/curl:8.11.1 --command -- sh -c "$T"
+#   HTTP 000, curl exit 28   (timed out: packets dropped)
+kubectl -n drukrescue run nc-gw --rm -i --restart=Never --image=curlimages/curl:8.11.1 \
+  --labels=app.kubernetes.io/name=gateway,app.kubernetes.io/part-of=drukrescue --command -- sh -c "sleep 3; $T"
+#   HTTP 200, curl exit 0    (same pod, allowed label)
+kubectl -n drukrescue exec deploy/dispatch -- python -c "import urllib.request as u;print(u.urlopen('http://incident:8000/healthz',timeout=4).status)"
+#   200                      (Dispatch is on Incident's list)
+kubectl -n drukrescue exec deploy/weather -- python -c "import urllib.request as u;print(u.urlopen('http://incident:8000/healthz',timeout=4).status)"
+#   URLError                 (Weather is not)
+```
+
+## Rotating the JWT secret (A4)
+
+See [security.md](security.md#rotating-the-jwt-secret). Everyone is logged out.
+
+## Backup and restore of PostgreSQL
+
+```bash
+kubectl -n data exec postgres-0 -- pg_dump -U postgres -d drukrescue -Fc > drukrescue.dump
+kubectl -n data exec -i postgres-0 -- pg_restore -U postgres -d drukrescue --clean --if-exists --single-transaction < drukrescue.dump
+```
+
+The restore is one transaction: it works completely or changes nothing. Keep the dump out of Git (it holds personal data).
+
+## What a RabbitMQ restart does
+
+Queues are durable and messages persistent, so waiting messages survive. Meanwhile reports are still saved in PostgreSQL;
+services reconnect by themselves. Incidents that could not be queued stay `VERIFIED`: `POST /api/incidents/{id}/redispatch`.

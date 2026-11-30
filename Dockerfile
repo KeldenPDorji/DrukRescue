@@ -28,4 +28,6 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 USER 10001
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--timeout-graceful-shutdown", "20"]
+# --timeout-keep-alive must be longer than ingress-nginx keeps idle upstream connections (60 s). With uvicorn's default of
+# 5 s, nginx sometimes reuses a connection at the moment we close it: 502, and nginx doesn't retry a POST.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--timeout-keep-alive", "75", "--timeout-graceful-shutdown", "20"]

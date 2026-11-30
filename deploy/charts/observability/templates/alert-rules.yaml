@@ -41,4 +41,69 @@ spec:
           labels: { severity: warning }
           annotations:
             summary: "Messages failed twice and were dead-lettered; check the consumer logs"
-    # TODO(D4): rules for PostgreSQL/RabbitMQ down, PVC almost full, pods restarting.
+    - name: drukrescue.platform
+      rules:
+        # "or vector(0)" turns a missing series into 0, so the alert also fires if the StatefulSet itself is gone.
+        - alert: PostgresDown
+          expr: (max(kube_statefulset_status_replicas_ready{namespace="{{ .Values.dataNamespace }}", statefulset="postgres"}) or vector(0)) < 1
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: "PostgreSQL is not ready: every service with a database is failing"
+        - alert: RabbitMQDown
+          expr: (max(kube_statefulset_status_replicas_ready{namespace="{{ .Values.dataNamespace }}", statefulset="rabbitmq"}) or vector(0)) < 1
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: "RabbitMQ is not ready: reports are still saved, but nothing is dispatched"
+        - alert: RedisDown
+          expr: (max(kube_deployment_status_replicas_ready{namespace="{{ .Values.dataNamespace }}", deployment="redis"}) or vector(0)) < 1
+          for: 2m
+          labels: { severity: warning }
+          annotations:
+            summary: "Redis is not ready: no rate limiting and no weather cache (requests still work)"
+        - alert: QueueWithoutConsumer
+          expr: sum by (queue) (rabbitmq_queue_consumers{queue!="drukrescue.dead-letter"}) == 0
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "Nobody is consuming {{`{{ $labels.queue }}`}}"
+        - alert: PodRestarting
+          expr: |
+            sum by (namespace, pod) (
+              increase(kube_pod_container_status_restarts_total{namespace=~"{{ .Values.appNamespace }}|{{ .Values.dataNamespace }}"}[15m])
+            ) > 2
+          labels: { severity: warning }
+          annotations:
+            summary: "{{`{{ $labels.namespace }}/{{ $labels.pod }}`}} restarted more than twice in 15 minutes"
+        - alert: VolumeAlmostFull
+          expr: |
+            max by (namespace, persistentvolumeclaim) (
+              kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes
+            ) > 0.85
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "{{`{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}`}} is more than 85% full"
+    - name: drukrescue.gitops
+      rules:
+        - alert: ArgoAppOutOfSync
+          expr: max by (name) (argocd_app_info{sync_status!="Synced"}) > 0
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: "{{`{{ $labels.name }}`}} has not matched Git for 15 minutes"
+        - alert: ArgoAppDegraded
+          expr: max by (name) (argocd_app_info{health_status="Degraded"}) > 0
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{`{{ $labels.name }}`}} is degraded (a bad rollout? git revert the last bump)"
+    - name: drukrescue.resources
+      rules:
+        - alert: SuppliesLow
+          expr: max(drukrescue_resource_low_stock) > 0
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "{{`{{ $value }}`}} supply entries are at or below their threshold (GET /api/resources/low-stock)"

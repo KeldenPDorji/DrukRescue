@@ -41,6 +41,7 @@ spec:
         runAsUser: 70  # postgres user in the alpine image
         runAsGroup: 70
         fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch  # PostgreSQL also insists on a private data directory
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: postgres

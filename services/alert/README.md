@@ -1,4 +1,4 @@
-# Alert service (scaffold, task **B1**)
+# Alert service (task **B1**, implemented)
 
 The command centre issues area-wide warnings, e.g. *"Flash flood warning – Babesa"* (demo step 4).
 
@@ -40,5 +40,5 @@ and Audit will log it. See `docs/events.md`.
 ## Done when
 
 - [x] Endpoints and tests (use `bus.sent("alert.issued")` to assert the event was published, as the Incident tests do)
-- [ ] End to end: an admin POSTs an alert, and a citizen sees it in `GET /api/notifications/me`
-- [ ] The admin page in the frontend has an "Issue alert" form (coordinate with B3)
+- [x] End to end: an admin POSTs an alert, and a citizen sees it in `GET /api/notifications/me`
+- [x] The admin page in the frontend has an "Issue alert" form (coordinate with B3)

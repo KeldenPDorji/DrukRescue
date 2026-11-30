@@ -1,0 +1,2 @@
+# Low-traffic service: one replica, so the demo fits a laptop (the mitigation in our proposal's risk table).
+replicaCount: 1

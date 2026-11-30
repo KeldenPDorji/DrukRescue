@@ -13,9 +13,25 @@ if ! kind get clusters | grep -qx "$CLUSTER"; then
 fi
 kubectl config use-context "kind-$CLUSTER"
 
+echo "==> storage"
+# Kind's default volumes are hostPath, for which the kubelet reports no usage. "local" volumes do (Cluster Health dashboard).
+kubectl annotate storageclass standard defaultVolumeType=local --overwrite
+
+# kindnet (Kind's network plugin) also enforces our NetworkPolicies, in user space, with a default limit of 0.1 CPU / 50 MiB.
+# With ~40 pods it is throttled a third of the time and drops packets ("failed to set verdict: i/o timeout" in its logs):
+# requests then freeze for 10-60 s, mostly during rollouts and load tests.
+echo "==> kindnet resources"
+kubectl -n kube-system set resources daemonset/kindnet --containers=kindnet-cni \
+  --requests=cpu=100m,memory=50Mi --limits=cpu=1,memory=256Mi
+kubectl -n kube-system rollout status daemonset/kindnet --timeout=180s
+
 echo "==> ingress-nginx"
 kubectl apply -f "https://raw.githubusercontent.com/kubernetes/ingress-nginx/${INGRESS_NGINX_VERSION}/deploy/static/provider/kind/deploy.yaml"
-kubectl -n ingress-nginx wait --for=condition=Ready pod -l app.kubernetes.io/component=controller --timeout=180s
+# Only the control-plane node's ports 80/443 are mapped to the laptop (kind-config.yaml), and this manifest doesn't pin the
+# controller there any more. On a worker it looks healthy but http://drukrescue.local resets every connection.
+kubectl -n ingress-nginx patch deployment ingress-nginx-controller --type merge \
+  -p '{"spec":{"template":{"spec":{"nodeSelector":{"kubernetes.io/os":"linux","ingress-ready":"true"}}}}}'
+kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=180s
 
 echo "==> secrets"
 scripts/create-secrets.sh

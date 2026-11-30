@@ -64,7 +64,10 @@ def create_app(
             await _call(fn)
         log.info("service stopped")
 
-    app = FastAPI(title=title, version=version, lifespan=lifespan)
+    # FastAPI's built-in telemetry turns itself on when OTEL_EXPORTER_OTLP_ENDPOINT is set. We have our own (tracing.py), so it
+    # would send every span twice, trace every probe and scrape, and push metrics and logs to Tempo, which takes neither.
+    app = FastAPI(title=title, version=version, lifespan=lifespan,
+                  telemetry={"auto_configure": False, "tracing": False, "metrics": False, "logs": False})
 
     checks: dict[str, Callable[[], bool]] = {}
     if database is not None:

@@ -97,8 +97,21 @@ kind-up: ## Create the Kind cluster, ingress, secrets, ArgoCD and the root app
 	scripts/bootstrap-kind.sh
 
 .PHONY: kind-load
-kind-load: images ## Build images and load them into Kind (no registry needed)
-	@set -e; for s in $(SERVICES) frontend; do kind load docker-image --name drukrescue $(REGISTRY)/drukrescue-$$s:$(TAG); done
+kind-load: ## Build every image for this laptop, with the tags the charts ask for, and load them into Kind (no registry needed)
+	@set -e; for s in $(SERVICES) frontend; do \
+	  tag=$$(sed -nE 's/^  tag: ([^ ]+).*/\1/p' deploy/charts/$$s/values.yaml | head -1); image=$(REGISTRY)/drukrescue-$$s:$$tag; \
+	  if [ $$s = frontend ]; then docker build -q -t $$image frontend; else docker build -q --build-arg SERVICE=$$s -t $$image .; fi >/dev/null; \
+	  kind load docker-image --name drukrescue $$image >/dev/null 2>&1 || { echo "could not load $$image"; exit 1; }; echo "loaded $$image"; \
+	done; \
+	kubectl --context kind-drukrescue -n drukrescue delete pods --field-selector=status.phase=Pending --ignore-not-found
+
+.PHONY: preflight
+preflight: ## Can this laptop run the demo? (tools, Docker memory, ports, hosts file) Run before kind-up
+	scripts/demo-check.sh preflight
+
+.PHONY: demo-check
+demo-check: ## Is the running cluster ready to demo? (ArgoCD, pods, autoscaling metric, web app)
+	scripts/demo-check.sh cluster
 
 .PHONY: kind-down
 kind-down: ## Delete the Kind cluster

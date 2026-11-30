@@ -6,6 +6,10 @@ kubeEtcd: { enabled: false }
 kubeControllerManager: { enabled: false }
 kubeScheduler: { enabled: false }
 kubeProxy: { enabled: false }
+# The API server's own metrics are more than half of all series and nothing here uses them.
+kubeApiServer: { enabled: false }
+# Our own rules and dashboards come from deploy/charts/observability; the ~100 bundled ones only cost CPU and memory.
+defaultRules: { create: false }
 
 prometheus:
   prometheusSpec:
@@ -14,11 +18,10 @@ prometheus:
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
     enableFeatures: ["exemplar-storage"]  # metric -> trace links in Grafana
-    enableRemoteWriteReceiver: true       # Tempo's metrics-generator pushes span metrics here
     scrapeInterval: 15s
     retention: 3d
     resources:
-      requests: { cpu: 300m, memory: 1Gi }
+      requests: { cpu: 200m, memory: 512Mi }
       limits: { memory: 2Gi }
 
 alertmanager:
@@ -27,6 +30,7 @@ alertmanager:
       requests: { cpu: 20m, memory: 64Mi }
 
 grafana:
+  defaultDashboardsEnabled: false
   # Admin credentials come from a Secret created by scripts/create-secrets.sh (never in Git).
   admin:
     existingSecret: grafana-admin
@@ -67,7 +71,5 @@ grafana:
           filterByTraceID: true
           spanStartTimeShift: "-5m"
           spanEndTimeShift: "5m"
-        serviceMap:
-          datasourceUid: prometheus
         nodeGraph:
           enabled: true

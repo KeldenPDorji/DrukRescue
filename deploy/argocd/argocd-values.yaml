@@ -1,6 +1,15 @@
 # Values for installing ArgoCD itself (argo/argo-cd chart) on the Kind cluster. See scripts/bootstrap-kind.sh.
 dex:
   enabled: false
+# Not used: our Applications come from a plain app-of-apps chart, and nothing listens for notifications.
+applicationSet:
+  replicas: 0
+notifications:
+  enabled: false
+
+controller:
+  metrics:
+    enabled: true  # argocd_app_info for the Cluster Health dashboard (scraped by charts/observability)
 
 configs:
   params:

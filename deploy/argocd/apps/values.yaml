@@ -3,7 +3,7 @@ repoURL: https://github.com/KeldenPDorji/DrukRescue.git
 targetRevision: main
 
 # Which deploy/envs/<env> overlay every service uses: dev (1 replica, light) or demo (2 replicas, HPA, PDBs).
-env: dev
+env: demo
 
 namespaces:
   app: drukrescue

@@ -36,7 +36,7 @@ This is how the plan in [`rescue.md`](../rescue.md) is built, and where each pie
 | user | thin | `user` schema | `services/user` | profiles |
 | responder | thin | `responder` schema | `services/responder` | atomic `claim` |
 | vehicle | thin | `vehicle` schema | `services/vehicle` | atomic `claim` |
-| shelter, resource, alert, weather, analytics, audit | thin | own schema / Redis | `services/<name>` | **scaffolds**, see [TASKS.md](../TASKS.md) |
+| shelter, resource, alert, weather, analytics, audit | thin | own schema / Redis | `services/<name>` | CRUD, event consumers and one external API |
 
 All of them use the shared template `libs/common/drukcommon` (health, readiness, metrics, tracing, JSON logs, config, DB, events, identity).
 
@@ -77,10 +77,10 @@ All of them use the shared template `libs/common/drukcommon` (health, readiness,
 | Internal-only endpoints | `/claim`, `/release`, `POST /users` are refused at the gateway | `RULES` (`NOBODY`) |
 | Network | default-deny ingress in `drukrescue`; each service allows only the gateway, named callers and monitoring | `drukrescue-lib` NetworkPolicy, `platform/templates/network-policies.yaml` |
 | Data isolation | one DB role per service, owning only its schema | `platform/files/init-db.sh` |
-| Brute force | per-IP limit on login/register (10/min), per-user limit elsewhere (Redis) | `gateway/app/ratelimit.py` |
+| Brute force | per-IP limit on login/register (10/min), per-user limit elsewhere (Redis); account locked 15 min after 5 wrong passwords | `gateway/app/ratelimit.py`, `auth/app/lockout.py` |
 | Containers | non-root, read-only root FS, all capabilities dropped, seccomp RuntimeDefault | `_deployment.tpl` |
 | Secrets | never in Git; `scripts/create-secrets.sh` / `make env` generate random values | |
-| Audit | every event stored append-only | `services/audit` (TASKS.md A1) |
+| Audit | every event stored append-only, hash-chained | `services/audit` |
 
 ### Who may call whom (NetworkPolicy)
 
@@ -112,7 +112,7 @@ It's the same GitOps principle (the cluster only changes when Git changes) with 
 `deploy/` can be split into its own repo later without changes to the charts.
 
 ```
-push to main ─► CI: lint, test, helm template ─► build image ghcr.io/…/drukrescue-<svc>:sha-<commit>
+push to main ─► CI: lint, test, helm template ─► build, scan (Trivy) and push ghcr.io/…/drukrescue-<svc>:sha-<commit>
              ─► CI commits image.tag bump to deploy/charts/<svc>/values.yaml
              ─► ArgoCD notices ─► rolling update (maxUnavailable 0, readiness-gated)
 rollback = git revert the bump commit
@@ -125,6 +125,7 @@ rollback = git revert the bump commit
   `drukrescue_time_to_dispatch_seconds`, `drukrescue_units_available`.
 - **Traces:** OpenTelemetry (FastAPI, httpx, SQLAlchemy, and RabbitMQ publish/consume with context in headers) → Tempo.
 - **Logs:** JSON to stdout with `trace_id` → Alloy → Loki. Grafana links log ↔ trace (derived fields / tracesToLogs).
+- **Dashboards** (JSON in Git, loaded automatically): Command Centre (application) and Cluster Health (infrastructure).
 - **Metric → trace → log:** click an exemplar on a latency or time-to-dispatch panel → trace in Tempo → "Logs for this span".
 
 ## Autoscaling

@@ -1,5 +1,6 @@
 # demo: what the final demo runs. 2 replicas each (spread across nodes), PDBs on, HPA on Dispatch.
-# If the laptop struggles, drop thin services to 1 replica in deploy/envs/demo/services/<name>.yaml.
+# The seven low-traffic services run 1 replica so it fits an 8 GB Docker VM. Got more memory? Delete the
+# replicaCount line in deploy/envs/demo/services/<name>.yaml (analytics and audit are safe with 2).
 global:
   env: demo
   imageRegistry: ghcr.io/keldenpdorji

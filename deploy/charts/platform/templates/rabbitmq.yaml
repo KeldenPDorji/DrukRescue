@@ -43,6 +43,9 @@ spec:
         runAsUser: 100  # rabbitmq user/group in the official alpine image
         runAsGroup: 101
         fsGroup: 101    # so it can write its data volume
+        # Only fix permissions on a new volume. Doing it on every start makes .erlang.cookie group-readable, and RabbitMQ
+        # then refuses to start ("cookie file must be accessible by owner only").
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: rabbitmq

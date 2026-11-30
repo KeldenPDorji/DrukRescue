@@ -16,15 +16,15 @@ Team: Dupchu Wangmo · Kinley Palden · Kelden Phuntsho Dorji · Tshering Wangpo
 
 | Area | State |
 |---|---|
-| Service template (`libs/common`) | ✅ done |
-| Core services: gateway, auth, incident, dispatch, location, notification | ✅ done, tested |
-| Thin services: user, responder, vehicle | ✅ done, tested |
-| Thin services: shelter, resource, alert, weather, analytics, audit | 🟡 scaffolded: they run and deploy, logic is in TASKS.md |
-| Helm library chart + 16 charts, dev/demo envs, Dispatch HPA | ✅ renders and validates |
-| ArgoCD app-of-apps, observability stack values | ✅ written, 🟡 to be verified on the cluster |
-| CI (lint, test, build, push, GitOps bump) | ✅ written, 🟡 image scan is in TASKS.md D5 |
-| Frontend | 🟡 login + citizen view; responder/admin views in TASKS.md B3 |
-| Dashboards | 🟡 starter Command Centre; rest in TASKS.md D4 |
+| 15 microservices + shared template (`libs/common`) | ✅ implemented, unit tested |
+| Web app: citizen, responder and Command Centre views | ✅ |
+| Helm library chart + 16 charts, dev/demo envs | ✅ |
+| GitOps: ArgoCD app-of-apps, rollout and `git revert` rollback | ✅ rehearsed on Kind |
+| Autoscaling: Dispatch 2 → 6 on RabbitMQ queue depth | ✅ measured |
+| Observability: Prometheus, Tempo, Loki, Grafana, 2 dashboards, 14 alert rules | ✅ |
+| CI: lint, test, build for Intel + Apple Silicon, image scan, tag bump | ✅ |
+
+Measured results: [`docs/test-report.md`](docs/test-report.md). What comes next: [`TASKS.md`](TASKS.md#next-after-the-presentation).
 
 ## Quick start (laptop, no Kubernetes)
 
@@ -53,9 +53,15 @@ curl -s localhost:8000/api/incidents -H "Authorization: Bearer $TOKEN" -H 'Conte
 
 ## On Kubernetes (Kind + ArgoCD)
 
+Needs about 11 GB of memory for Docker (Docker Desktop > Settings > Resources) and some patience the first time: several
+GB of images are downloaded, so don't do this for the first time right before a demo. On Windows, run it inside WSL2.
+A smaller laptop can use the docker-compose route above, or `env: dev` in `deploy/argocd/apps/values.yaml`.
+
 ```bash
-make kind-up      # 3-node Kind, ingress-nginx, secrets, ArgoCD, root app-of-apps
-make kind-load    # until CI has pushed images to GHCR
+make preflight    # can this laptop run it? (tools, memory, ports, hosts file)
+make kind-up      # 3-node Kind, ingress-nginx, secrets, ArgoCD, root app-of-apps; prints the passwords once
+make kind-load    # only if the images aren't on GHCR for your CPU (preflight tells you): builds them here
+make demo-check   # everything green? then: make seed BASE=http://drukrescue.local
 ```
 
 After that, **Git is the only way to change the cluster**: edit `deploy/`, push, and ArgoCD syncs.
@@ -73,9 +79,9 @@ deploy/envs/            dev and demo values
 deploy/argocd/          root app + app-of-apps
 deploy/observability/   values for kube-prometheus-stack, Loki, Tempo, Alloy, prometheus-adapter
 deploy/kind/            Kind cluster config
-scripts/                bootstrap, secrets, seed, .env generator
-loadtest/               k6 burst test
-docs/                   architecture, event contracts, runbook
+scripts/                bootstrap, secrets, seed, .env generator, demo checks, C4 evidence, branch protection
+loadtest/               k6 burst and steady tests
+docs/                   architecture, event contracts, runbook, security, test report, slide notes
 ```
 
 ## Common commands
@@ -88,10 +94,14 @@ docs/                   architecture, event contracts, runbook
 | `make lint` | ruff |
 | `make helm-template ENV=demo` | objective (a): render all services from the library chart |
 | `make up` / `make down` / `make logs` | local stack |
-| `make kind-up` / `make kind-load` | cluster |
+| `make preflight` / `make demo-check` | is the laptop / the running cluster ready? |
+| `make kind-up` / `make kind-load` / `make kind-down` | cluster |
 
 ## Docs
 
 - [Architecture](docs/architecture.md): services, request flow, failure handling, security, GitOps, observability
 - [Event contracts](docs/events.md): every RabbitMQ message and who consumes it
 - [Runbook](docs/runbook.md): operating and debugging the cluster
+- [Security](docs/security.md): threat model, controls, known limits
+- [Test report](docs/test-report.md): unit tests, load test, autoscaling, self-healing, GitOps
+- [Slide notes](docs/presentation.md): what to put on the final presentation slides

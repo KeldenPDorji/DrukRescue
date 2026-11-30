@@ -8,9 +8,6 @@ tempo:
           endpoint: "0.0.0.0:4317"
         http:
           endpoint: "0.0.0.0:4318"
-  metricsGenerator:
-    enabled: true  # span metrics + service graph for Grafana's service map
-    remoteWriteUrl: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090/api/v1/write
   resources:
     requests: { cpu: 100m, memory: 256Mi }
 

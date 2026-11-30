@@ -7,6 +7,13 @@
 # Writes a copy of the output to loadtest/results/selfheal-<service>-<timestamp>.txt.
 set -euo pipefail
 
+# These commands must never reach a real cluster that happens to be the current kubectl context.
+case "$(kubectl config current-context 2>/dev/null)" in
+  kind-*) ;;
+  *) echo "Refusing to run: the kubectl context is '$(kubectl config current-context 2>/dev/null)', not a Kind cluster."
+     echo "Switch with: kubectl config use-context kind-drukrescue"; exit 1 ;;
+esac
+
 SVC=${1:-incident}
 RUNS=${2:-3}
 NS=${NAMESPACE:-drukrescue}

@@ -11,6 +11,13 @@
 # Env: BASE_URL (http://drukrescue.local), RATE (5/s), DURATION, NAMESPACE (drukrescue).
 set -euo pipefail
 
+# These commands must never reach a real cluster that happens to be the current kubectl context.
+case "$(kubectl config current-context 2>/dev/null)" in
+  kind-*) ;;
+  *) echo "Refusing to run: the kubectl context is '$(kubectl config current-context 2>/dev/null)', not a Kind cluster."
+     echo "Switch with: kubectl config use-context kind-drukrescue"; exit 1 ;;
+esac
+
 SVC=${1:-incident}
 NS=${NAMESPACE:-drukrescue}
 MODE=${MODE:-restart}

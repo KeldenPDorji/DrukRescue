@@ -1,7 +1,7 @@
 # Service template
 
 All 15 services were started from this. You only need it to add a **16th** service.
-To work on an existing scaffold (shelter, alert, ...) go straight to its folder.
+To work on an existing service go straight to its folder.
 
 ## Adding a new service `foo`
 

@@ -27,6 +27,11 @@ deploy/charts/*/Chart.lock
 
 # Load test output
 loadtest/results/
+*.dump
+
+# Local AI assistant settings and notes
+.claude/
+CLAUDE.local.md
 
 # OS / editors
 .DS_Store

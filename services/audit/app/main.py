@@ -11,7 +11,7 @@ import json
 import logging
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,20 @@ log = logging.getLogger("audit")
 database = Database.from_settings()
 get_db = database.get_db
 bus = create_event_bus("audit")
+
+
+# Any constant works; it only has to be the same in every audit pod.
+CHAIN_LOCK = 0x41554449  # "AUDI"
+
+
+def _lock_chain(db: Session) -> None:
+    """Let one pod append at a time (released at commit/rollback).
+
+    Two pods consume the queue in the demo. Without this, both can read the same last hash and chain their entry
+    to it, and /audit/verify then reports tampering although nobody touched anything.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": CHAIN_LOCK})
 
 
 def _compute_hash(prev_hash: str, event_id: str, payload: str) -> str:
@@ -108,6 +122,7 @@ def verify_chain(
 def on_event(event: Event) -> None:
     payload_str = json.dumps(event.data, default=str)
     with database.session() as db:
+        _lock_chain(db)
         last = db.scalar(select(AuditEntry).order_by(AuditEntry.id.desc()).limit(1))
         prev_hash = last.hash if last else "0" * 64
         entry = AuditEntry(

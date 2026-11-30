@@ -1,4 +1,4 @@
-# Audit service (scaffold, task **A1**)
+# Audit service (task **A1**, implemented)
 
 An append-only record of everything important that happened, built from events.
 

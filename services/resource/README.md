@@ -1,4 +1,4 @@
-# Resource service (scaffold, task **D1**)
+# Resource service (task **D1**, implemented)
 
 Relief supply levels per district warehouse, so the command centre can see what's running low.
 
@@ -31,7 +31,7 @@ Make `adjust` safe under concurrency with a conditional UPDATE (same idea as `cl
 
 ## Done when
 
-- [ ] Endpoints and tests written (including the "never below zero" case)
-- [ ] Seed data in `scripts/seed.py`
-- [ ] A `drukrescue_resource_quantity{item,district}` gauge for the Command Centre dashboard
+- [x] Endpoints and tests written (including the "never below zero" case)
+- [x] Seed data in `scripts/seed.py`
+- [x] A `drukrescue_resource_quantity{item,district}` gauge for the Command Centre dashboard
 - [ ] Optional: publish `resource.low_stock` and have Notification alert admins (update `docs/events.md`)

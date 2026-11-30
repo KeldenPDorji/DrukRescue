@@ -2,6 +2,7 @@
 
 - Public registration always creates a CITIZEN.
 - RESPONDER and ADMIN accounts are created by an admin (POST /auth/accounts).
+- Wrong passwords lock the account for a while (app/lockout.py).
 - The first admin comes from BOOTSTRAP_ADMIN_EMAIL / BOOTSTRAP_ADMIN_PASSWORD (a Kubernetes Secret).
 """
 
@@ -17,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import lockout
 from app.models import Base, Credential
 from app.passwords import DUMMY_HASH, hash_password, verify_password
 from drukcommon import Database, Principal, Role, create_app, get_principal, get_settings, require_roles
@@ -50,6 +52,11 @@ class AccountRequest(RegisterRequest):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(max_length=128)
+
+
+class PasswordChange(BaseModel):
+    old_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 def token_response(cred: Credential) -> dict:
@@ -96,6 +103,13 @@ def create_account(db: Session, body: RegisterRequest, role: Role) -> Credential
     return cred
 
 
+def refuse_if_locked(db: Session, purpose: str, email: str) -> None:
+    if wait := lockout.begin_attempt(db, purpose, email):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
+                            f"Too many wrong passwords. Try again in {max(wait // 60, 1)} min",
+                            headers={"Retry-After": str(wait)})
+
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
@@ -106,13 +120,36 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/login")
 def login(body: LoginRequest, db: Session = Depends(get_db)):
+    refuse_if_locked(db, "login", body.email)
     cred = db.scalar(select(Credential).where(Credential.email == body.email.lower()))
     if not verify_password(body.password, cred.password_hash if cred else DUMMY_HASH) or cred is None:
         log.info("login failed")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
+    lockout.clear(db, "login", body.email)
     if not cred.profile_synced:
         _try_sync_profile(db, cred)
     return token_response(cred)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(body: PasswordChange, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Change your own password. Needs the old one, so a stolen session token alone can't take over the account.
+
+    Its attempts are counted separately from logins: guessing here can't lock the real user out of logging in.
+    """
+    cred = db.scalar(select(Credential).where(Credential.user_id == principal.user_id))
+    if cred is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Account not found")
+    refuse_if_locked(db, "password", cred.email)
+    if not verify_password(body.old_password, cred.password_hash):
+        # 403, not 401: the session is fine, and the frontend logs people out on 401.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Current password is wrong")
+    lockout.clear(db, "password", cred.email)
+    if body.new_password == body.old_password:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The new password must be different")
+    cred.password_hash = hash_password(body.new_password)
+    db.commit()
+    log.info("password changed", extra={"user_id": cred.user_id})
 
 
 @router.post("/accounts", status_code=status.HTTP_201_CREATED)
