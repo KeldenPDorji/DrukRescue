@@ -23,6 +23,7 @@ from dataclasses import dataclass
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from prometheus_client import Counter, Histogram
+from pydantic import BaseModel, Field
 
 from drukcommon import DISPATCH_QUEUE, Event, Principal, Role, create_app, create_event_bus, require_roles
 from drukcommon.config import env_float, env_int
@@ -166,11 +167,18 @@ def handle_dispatch_request(event: Event) -> None:
         retry_later(req, "No free responder and vehicle")
         return
 
+    payload = assigned_payload(req, incident, assignment, manual=False)
+    publish_assignment(payload, outcome="assigned")  # raises after releasing units; message is redelivered
+
+
+def assigned_payload(req: dict, incident: dict, assignment: Assignment, *, manual: bool) -> dict:
+    """The dispatch.assigned payload (docs/events.md). ``req`` is the queue message, or for manual
+    dispatch the same fields taken from the incident itself."""
     reported_at = parse_iso(req.get("reported_at")) or parse_iso(incident.get("created_at")) or utcnow()
     seconds = max((utcnow() - reported_at).total_seconds(), 0.0)
     r, v = assignment.responder, assignment.vehicle
-    payload = {
-        "incident_id": incident_id,
+    return {
+        "incident_id": req["incident_id"],
         "incident_type": req.get("type"),
         "severity": req.get("severity"),
         "district": req.get("district"),
@@ -187,17 +195,23 @@ def handle_dispatch_request(event: Event) -> None:
         "eta_minutes": max(r.get("eta_minutes") or 0, v.get("eta_minutes") or 0) or None,
         "time_to_dispatch_seconds": round(seconds, 2),
         "assigned_at": iso(utcnow()),
+        "manual": manual,
     }
+
+
+def publish_assignment(payload: dict, *, outcome: str) -> None:
+    incident_id = payload["incident_id"]
     try:
         bus.publish("dispatch.assigned", payload)
     except Exception:
-        # Don't leave units stuck BUSY; the message will be redelivered and retried.
-        release("responder", "responders", r["id"], incident_id)
-        release("vehicle", "vehicles", v["id"], incident_id)
+        # Don't leave units stuck BUSY.
+        release("responder", "responders", payload["responder_id"], incident_id)
+        release("vehicle", "vehicles", payload["vehicle_id"], incident_id)
         raise
-    TIME_TO_DISPATCH.observe(seconds, exemplar=trace_exemplar())
-    OUTCOMES.labels("assigned").inc()
-    log.info("dispatched", extra={"incident_id": incident_id, "responder_id": r["id"], "vehicle_id": v["id"],
+    TIME_TO_DISPATCH.observe(payload["time_to_dispatch_seconds"], exemplar=trace_exemplar())
+    OUTCOMES.labels(outcome).inc()
+    log.info("dispatched", extra={"incident_id": incident_id, "responder_id": payload["responder_id"],
+                                  "vehicle_id": payload["vehicle_id"], "manual": payload["manual"],
                                   "time_to_dispatch_seconds": payload["time_to_dispatch_seconds"]})
 
 
@@ -233,10 +247,79 @@ def config(_: Principal = Depends(admin)):
     }
 
 
+class ManualDispatch(BaseModel):
+    incident_id: str = Field(min_length=1, max_length=32)
+    responder_id: int = Field(gt=0)
+    vehicle_id: int = Field(gt=0)
+
+
+def _claim_chosen(service: str, collection: str, unit_id: int, incident_id: str) -> dict:
+    """Claim exactly the unit the admin picked (claim_first with one candidate). 404/409 become HTTP errors."""
+    try:
+        unit = claim_first(service, collection, [{"id": unit_id}], incident_id)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 404:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"{service.capitalize()} {unit_id} not found") from None
+        raise
+    if unit is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{service.capitalize()} {unit_id} is not available")
+    return unit
+
+
+def _with_distance(origin: dict, unit: dict) -> dict:
+    """Add distance_km / eta_minutes from Location. Nice to have, so never fail the dispatch over it."""
+    try:
+        return {**unit, **rank(origin, [unit])[0]}
+    except (httpx.HTTPError, LookupError, KeyError):
+        log.warning("could not rank manually chosen unit", extra={"unit_id": unit.get("id")})
+        return unit
+
+
 @router.post("/manual")
-def manual_dispatch(_: Principal = Depends(admin)):
-    # TODO(C3): admin picks the responder + vehicle for a VERIFIED incident. See TASKS.md.
-    raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Manual dispatch is not implemented yet (TASKS.md C3)")
+def manual_dispatch(body: ManualDispatch, principal: Principal = Depends(admin)):
+    """Admin picks the responder + vehicle for a VERIFIED incident (e.g. after dispatch.unassigned).
+
+    Uses the same atomic claims as the queue worker, so it can't double-book a unit that an
+    automatic Dispatch pod is claiming at the same moment: whoever loses gets 409.
+    """
+    incident_id = body.incident_id
+    try:
+        res = client("incident").get(f"/incidents/{incident_id}")
+        if res.status_code == 404:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Incident not found")
+        res.raise_for_status()
+        incident = res.json()
+        if incident["status"] != "VERIFIED":
+            raise HTTPException(status.HTTP_409_CONFLICT,
+                                f"Incident is {incident['status']}; only VERIFIED incidents can be dispatched")
+
+        responder = _claim_chosen("responder", "responders", body.responder_id, incident_id)
+        try:
+            vehicle = _claim_chosen("vehicle", "vehicles", body.vehicle_id, incident_id)
+        except Exception:
+            release("responder", "responders", responder["id"], incident_id)
+            raise
+    except httpx.HTTPError:
+        log.exception("dependency failed during manual dispatch", extra={"incident_id": incident_id})
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "A dependency was unavailable, try again") from None
+
+    origin = {"lat": incident.get("lat"), "lng": incident.get("lng")}
+    if origin["lat"] is not None and origin["lng"] is not None:
+        responder, vehicle = _with_distance(origin, responder), _with_distance(origin, vehicle)
+
+    req = {
+        "incident_id": incident_id, "type": incident.get("type"), "severity": incident.get("severity"),
+        "district": incident.get("district"), "location_name": incident.get("location_name"),
+        "reporter_id": incident.get("reporter_id"),
+    }
+    payload = assigned_payload(req, incident, Assignment(responder, vehicle), manual=True)
+    try:
+        publish_assignment(payload, outcome="manual")
+    except Exception:
+        log.exception("could not publish manual dispatch", extra={"incident_id": incident_id})
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Could not publish the assignment, try again") from None
+    log.info("manual dispatch", extra={"incident_id": incident_id, "admin_id": principal.user_id})
+    return payload
 
 
 def _close_clients() -> None:

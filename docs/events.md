@@ -78,8 +78,12 @@ Incident always sends it (empty list if nobody rejected), including on admin re-
   "location_name": "Babesa", "reporter_id": "<user id>",
   "responder_id": 4, "responder_user_id": "<user id or null>", "responder_name": "…", "team": "Rescue Team 04",
   "vehicle_id": 7, "vehicle_name": "BP-1-R0001", "vehicle_kind": "RESCUE",
-  "distance_km": 0.12, "eta_minutes": 0.3, "time_to_dispatch_seconds": 41.2, "assigned_at": "…" }
+  "distance_km": 0.12, "eta_minutes": 0.3, "time_to_dispatch_seconds": 41.2, "assigned_at": "…",
+  "manual": false }
 ```
+
+`manual: true` when an admin picked the units with `POST /dispatch/manual`; consumers can ignore it.
+`distance_km`/`eta_minutes` may then be `null` if Location was unavailable.
 
 ### `dispatch.unassigned` (dispatch)
 

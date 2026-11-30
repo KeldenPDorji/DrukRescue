@@ -8,7 +8,7 @@ open a branch per task (`feat/B1-alert-service`), and tick the boxes in your PR.
 |---|---|---|---|
 | **A** | Dupchu Wangmo | Gateway ✅, Auth ✅, User ✅, **Audit** | Security (JWT, NetworkPolicy, Secrets) |
 | **B** | Kinley Palden | Incident ✅, Notification ✅, **Alert**, **Shelter** | Helm library chart ✅ + **frontend** |
-| **C** | _______ | Dispatch ✅, Location ✅, Responder ✅, Vehicle ✅ | **Autoscaling + load testing** |
+| **C** | Tshering Wangpo Dorji | Dispatch ✅, Location ✅, Responder ✅, Vehicle ✅ | **Autoscaling + load testing** |
 | **D** | Kelden Phuntsho Dorji | **Resource**, **Weather**, **Analytics** | **GitOps (CI + ArgoCD) + observability** |
 
 ✅ = already implemented and tested. "Own" means: read it, understand it, be able to change it and defend it.

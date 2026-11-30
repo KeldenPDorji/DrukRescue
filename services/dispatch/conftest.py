@@ -68,3 +68,17 @@ def world(monkeypatch):
         monkeypatch.setitem(main._clients, name, httpx.Client(base_url=f"http://{name}", transport=transport))
     main.bus.clear()
     return w
+
+
+ADMIN = {"X-User-Id": "admin-1", "X-User-Role": "ADMIN"}
+CITIZEN = {"X-User-Id": "citizen-1", "X-User-Role": "CITIZEN"}
+
+
+@pytest.fixture
+def client(world):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as c:
+        yield c
