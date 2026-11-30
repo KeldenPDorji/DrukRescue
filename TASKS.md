@@ -77,11 +77,11 @@ If the spec is unclear, ask in the group chat instead of guessing.
 
 - [x] **C1 · Burst load test.** Finish [`loadtest/burst.js`](loadtest/burst.js): 100 reports in under 60 s, verified (AUTO_VERIFY or admin),
       enough seeded units, summary saved to `loadtest/results/`. Write the result section of the test report.
-- [ ] **C2 · Autoscaling on the cluster.** Switch to `env: demo` (in `deploy/argocd/apps/values.yaml`, via Git).
+- [x] **C2 · Autoscaling on the cluster.** Switch to `env: demo` (in `deploy/argocd/apps/values.yaml`, via Git).
       Check `kubectl get --raw "/apis/external.metrics.k8s.io/v1beta1/namespaces/drukrescue/rabbitmq_queue_messages_ready?labelSelector=queue%3Ddispatch.requests"`,
       then run the burst and capture 2 → 6 → 2 in Grafana (screenshot for the report).
       If prometheus-adapter fights you for more than a day, add a KEDA `ScaledObject` (RabbitMQ scaler) to the dispatch chart behind a `keda.enabled` flag.
-      **Status:** 2 → 6 → 2 measured on Kind (test report). Left: the Grafana screenshot from the real cluster.
+      **Status:** 2 → 6 → 2 measured twice, with the Grafana screenshots in `docs/images` (test report).
 - [x] **C3 · Manual dispatch.** Implement `POST /dispatch/manual {incident_id, responder_id, vehicle_id}` (admin): claim both (409 if taken),
       publish `dispatch.assigned`. Reuse `claim_first`/`release`. Tests in `services/dispatch/tests`.
 - [x] **C4 · Self-healing + zero-downtime evidence.** Demo steps 8 and 9: script `kubectl delete pod` and measure time to Ready (< 30 s);

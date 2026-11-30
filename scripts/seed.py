@@ -33,6 +33,9 @@ TEAMS = [
     ("Rescue Team 07", "Punakha", 27.5916, 89.8774),
     ("Rescue Team 08", "Wangdue Phodrang", 27.4860, 89.8990),
 ]
+# These two get a login, so you can demo the responder view. They are the nearest teams to Babesa, where reports land when the
+# browser gives no location (it only does on https or localhost, so never on http://drukrescue.local).
+LOGIN_TEAMS = {"Rescue Team 04": 1, "Rescue Team 03": 2}
 # (registration, kind, district, lat, lng)
 VEHICLES = [
     ("BP-1-A0001", "AMBULANCE", "Thimphu", 27.4700, 89.6400),
@@ -115,13 +118,14 @@ def main() -> None:
     existing = {r["team"] for r in api.call("GET", "/responders")}
     demo_password = secrets.token_urlsafe(9)
     created_logins = []
-    for i, (team, district, lat, lng) in enumerate(TEAMS):
+    for team, district, lat, lng in TEAMS:
         if team in existing:
             continue
         user_id = None
-        if i < 2:  # two teams get a login so you can demo the responder view
-            login_email = f"responder{i + 1}@drukrescue.bt"
-            account = api.call("POST", "/auth/accounts", {"name": f"Responder {i + 1}", "email": login_email,
+        if team in LOGIN_TEAMS:
+            n = LOGIN_TEAMS[team]
+            login_email = f"responder{n}@drukrescue.bt"
+            account = api.call("POST", "/auth/accounts", {"name": f"Responder {n}", "email": login_email,
                                                           "password": demo_password, "role": "RESPONDER"})
             if account:
                 user_id = account["id"]

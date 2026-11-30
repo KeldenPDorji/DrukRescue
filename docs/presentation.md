@@ -54,6 +54,8 @@ keep Deployment, Service, ConfigMap, Secret ref, NetworkPolicy and ServiceMonito
 - Manual change to the cluster reverted in about 2 s
 - Broken image: rollout stalled, old pods answered 25 of 25 requests
 
+Picture (small): [argocd.png](images/argocd.png)
+
 **10. Autoscaling (the headline).** Old slide 10 with the real settings, `averageValue: "10"` and "100 reports in one burst".
 Picture: [autoscaling.png](images/autoscaling.png). Next to it, a line chart from this data (the picture peaks at 88 instead of 96
 because Grafana samples every 15 s, so don't print a peak number on it):
@@ -65,7 +67,7 @@ because Grafana samples every 15 s, so don't print a peak number on it):
 
 Keep the "Why not CPU?" line.
 
-**11. Dashboards and observability.** Old slide 9, shortened. Pictures: [cluster-health.png](images/cluster-health.png)
+**11. Dashboards and observability.** Old slide 9, shortened. Pictures: [grafana-command-centre.png](images/grafana-command-centre.png), [cluster-health.png](images/cluster-health.png)
 and [trace.png](images/trace.png).
 Caption: 46 of 46 targets up, 14 alert rules.
 

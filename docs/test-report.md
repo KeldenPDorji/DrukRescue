@@ -55,6 +55,12 @@ RabbitMQ every 3-4 s. The "dispatch replicas" line is hidden behind "HPA desired
 rate is about 2.2 messages/s, close to the theoretical 2.4. The first 20 s are the reaction time: Prometheus scrapes
 every 15 s and the HPA evaluates every 15 s.
 
+**Repeated on the cluster deployed from GitHub** (images built by CI, same evening): 100/100 reports accepted and dispatched,
+0 of 214 requests failed, 2 → 6 → 2, time to dispatch p50 / p95 34.2 s / 52.6 s, no container restarts. The Command Centre,
+Cluster Health and ArgoCD pictures are from this run.
+
+![Command Centre dashboard during the second burst](images/grafana-command-centre.png)
+
 ## Self-healing and rolling updates (C4)
 
 | Test | Result |
@@ -114,6 +120,8 @@ The first six rows and the audit row were measured earlier the same day on a Kin
 | Alloy streamed every pod's logs on every node | duplicate log lines, busy API server | reads its own node's log files |
 | two audit pods appended at the same time | broken hash chain | database lock while appending |
 | CI built Intel images only | would not start on Apple Silicon | images for both |
+| incident counters had no starting value | the "by type" panel missed most of a burst | every type starts at 0 |
+| responder logins belonged to teams far from Babesa | responder view empty in the demo | logins for the two nearest teams |
 | volume permissions rewritten on restart | RabbitMQ did not start | `fsGroupChangePolicy: OnRootMismatch` |
 
 **Capacity.** With 8 GB for Docker the full stack swapped and missed the 30 s target (34 s on average). With 11 GB there

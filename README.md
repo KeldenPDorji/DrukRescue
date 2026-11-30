@@ -40,6 +40,10 @@ Measured results: [`docs/test-report.md`](docs/test-report.md). What comes next:
 |---|---|
 | ![Tempo trace from the gateway through incident, audit, analytics and notification](docs/images/trace.png) | ![Cluster Health dashboard](docs/images/cluster-health.png) |
 
+| Command Centre dashboard during the burst (Grafana) | GitOps: 24 applications, all Synced and Healthy (ArgoCD) |
+|---|---|
+| ![Command Centre dashboard](docs/images/grafana-command-centre.png) | ![ArgoCD applications](docs/images/argocd.png) |
+
 ## Quick start (laptop, no Kubernetes)
 
 Needs Docker and Python 3.12+.
