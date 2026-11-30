@@ -1,5 +1,7 @@
 """The incident lifecycle: REPORTED -> VERIFIED -> DISPATCHED -> IN_PROGRESS -> RESOLVED (+ CANCELLED).
 
+A responder can reject an assignment: DISPATCHED -> VERIFIED, and Dispatch tries someone else.
+
 Kept as pure data/functions so it is easy to test and to explain.
 """
 
@@ -47,7 +49,8 @@ class Stage(StrEnum):
 TRANSITIONS: dict[Status, set[Status]] = {
     Status.REPORTED: {Status.VERIFIED, Status.CANCELLED},
     Status.VERIFIED: {Status.DISPATCHED, Status.CANCELLED},
-    Status.DISPATCHED: {Status.IN_PROGRESS, Status.CANCELLED},
+    # DISPATCHED -> VERIFIED: the assigned responder rejected it, so it goes back to Dispatch.
+    Status.DISPATCHED: {Status.IN_PROGRESS, Status.VERIFIED, Status.CANCELLED},
     Status.IN_PROGRESS: {Status.RESOLVED},
     Status.RESOLVED: set(),
     Status.CANCELLED: set(),

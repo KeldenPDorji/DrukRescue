@@ -5,6 +5,7 @@ Flow (see docs/architecture.md):
   admin POST /incidents/{id}/verify -> VERIFIED -> message on queue dispatch.requests
   consumes dispatch.assigned -> DISPATCHED
   responder POST /incidents/{id}/progress (EN_ROUTE, ON_SCENE -> IN_PROGRESS, RESOLVED)
+  responder POST /incidents/{id}/reject -> back to VERIFIED, units released, re-queued without them
 
 Data is always committed to PostgreSQL *before* events are published, so a
 RabbitMQ outage never loses a report (an admin can re-dispatch later).
@@ -21,7 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.lifecycle import ACTIVE, STAGE_RULES, TERMINAL, IncidentType, Severity, Stage, Status, can_transition
-from app.models import Base, Incident, TimelineEntry
+from app.models import Base, Incident, Rejection, TimelineEntry
 from drukcommon import (
     DISPATCH_QUEUE,
     Database,
@@ -62,6 +63,10 @@ class IncidentCreate(BaseModel):
 
 
 class CancelRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class RejectRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
@@ -169,6 +174,7 @@ def request_dispatch(inc: Incident) -> bool:
                 "reporter_id": inc.reporter_id,
                 "reported_at": iso(inc.created_at),
                 "attempt": 1,
+                "excluded_responder_ids": inc.rejected_responder_ids,
             },
         )
         return True
@@ -294,6 +300,38 @@ def progress(code: str, body: ProgressRequest, principal: Principal = Depends(ge
     return to_out(inc)
 
 
+@router.post("/{code}/reject")
+def reject(code: str, body: RejectRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """The assigned responder turns the job down: free their units and ask Dispatch for someone else."""
+    inc = load(db, code)
+    if not (principal.role == Role.RESPONDER and inc.assigned_responder_user_id == principal.user_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the assigned responder can reject an assignment")
+    if inc.status != Status.DISPATCHED:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Only DISPATCHED incidents can be rejected, incident is {inc.status}")
+
+    responder_id, vehicle_id = inc.assigned_responder_id, inc.assigned_vehicle_id
+    who = inc.assigned_team or inc.assigned_responder_name or "Responder"
+    inc.rejections.append(Rejection(responder_id=responder_id, responder_user_id=principal.user_id,
+                                    vehicle_id=vehicle_id, reason=body.reason))
+    for field in ("assigned_responder_id", "assigned_responder_user_id", "assigned_responder_name", "assigned_team",
+                  "assigned_vehicle_id", "assigned_vehicle_name", "eta_minutes"):
+        setattr(inc, field, None)
+    inc.dispatched_at = None
+    note = f"{who} rejected the assignment" + (f": {body.reason}" if body.reason else "")
+    previous = change_status(inc, Status.VERIFIED, actor=principal.user_id, note=note, stage="REJECTED")
+    db.commit()
+
+    # Free the units first so they are AVAILABLE (to other incidents) again; the re-queued
+    # request excludes this responder either way.
+    publish("dispatch.release_requested", {
+        "incident_id": inc.code, "assigned_responder_id": responder_id, "assigned_vehicle_id": vehicle_id,
+        "reason": "rejected by responder",
+    })
+    announce_status(inc, previous, actor=principal.user_id, note=note, stage="REJECTED")  # queues dispatch.requested
+    log.info("assignment rejected", extra={"incident_id": inc.code, "responder_id": responder_id})
+    return to_out(inc)
+
+
 # --- event consumers ----------------------------------------------------------------------
 @bus.consumer("incident.dispatch-results", ["dispatch.assigned", "dispatch.unassigned"])
 def on_dispatch_result(event: Event) -> None:
@@ -312,14 +350,16 @@ def on_dispatch_result(event: Event) -> None:
 
         if inc.status == Status.DISPATCHED and inc.assigned_responder_id == data.get("responder_id"):
             return  # duplicate delivery; already applied
-        if inc.status != Status.VERIFIED:
-            # Cancelled while Dispatch was working: give the units back.
+        rejected = data.get("responder_id") in inc.rejected_responder_ids
+        if inc.status != Status.VERIFIED or rejected:
+            # Cancelled while Dispatch was working, or a late duplicate of an assignment the
+            # responder already rejected: give the units back.
             log.info("ignoring assignment", extra={"incident_id": inc.code, "status": inc.status})
             publish("dispatch.release_requested", {
                 "incident_id": inc.code,
                 "assigned_responder_id": data.get("responder_id"),
                 "assigned_vehicle_id": data.get("vehicle_id"),
-                "reason": f"incident is {inc.status}",
+                "reason": "responder rejected this incident" if rejected else f"incident is {inc.status}",
             })
             return
 

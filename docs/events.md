@@ -54,7 +54,7 @@ Same snapshot as above (after the change), plus:
 | Field | Meaning |
 |---|---|
 | `from_status` | status before the change |
-| `stage` | responder progress: `ACCEPTED`, `EN_ROUTE`, `ON_SCENE`, `RESOLVED` (or null) |
+| `stage` | responder progress: `ACCEPTED`, `EN_ROUTE`, `ON_SCENE`, `RESOLVED`, or `REJECTED` (DISPATCHED → VERIFIED after a reject), or null |
 | `note` | human-readable note |
 | `actor_id` | user id, or `system:<service>` |
 
@@ -68,7 +68,8 @@ Also emitted for progress stages that don't change the status (e.g. `EN_ROUTE`),
   "reported_at": "…", "attempt": 1, "excluded_responder_ids": [] }
 ```
 
-`excluded_responder_ids` is optional. It's for the reject flow (TASKS.md B4).
+`excluded_responder_ids` lists every responder who rejected this incident. Dispatch skips them.
+Incident always sends it (empty list if nobody rejected), including on admin re-dispatch.
 
 ### `dispatch.assigned` (dispatch)
 
@@ -87,7 +88,8 @@ The incident stays `VERIFIED`; an admin can re-dispatch.
 
 ### `dispatch.release_requested` (incident)
 
-Units were assigned to an incident that had been cancelled in the meantime:
+Units must be given back: they were assigned to an incident that had been cancelled in the meantime,
+or the assigned responder rejected the job (`POST /incidents/{id}/reject`):
 `{ "incident_id", "assigned_responder_id", "assigned_vehicle_id", "reason" }`. Dispatch frees them.
 
 ### `alert.issued` (alert)

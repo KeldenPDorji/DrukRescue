@@ -40,6 +40,7 @@ STATUS_TEXT = {
 STAGE_TEXT = {
     "ACCEPTED": "The rescue team has accepted your case.",
     "EN_ROUTE": "The rescue team is on the way.",
+    "REJECTED": "The assigned team cannot take your case. We are assigning another team.",
 }
 
 

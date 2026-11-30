@@ -28,6 +28,8 @@ def assigned_event(incident_id, **kw):
         (Status.IN_PROGRESS, Status.RESOLVED, True),
         (Status.RESOLVED, Status.CANCELLED, False),
         (Status.IN_PROGRESS, Status.CANCELLED, False),
+        (Status.DISPATCHED, Status.VERIFIED, True),  # responder rejected
+        (Status.IN_PROGRESS, Status.VERIFIED, False),
     ],
 )
 def test_lifecycle_rules(current, target, ok):
@@ -138,3 +140,78 @@ def test_active_metric(client):
     report(client)
     assert 'drukrescue_incidents_active{severity="HIGH"} 1.0' in client.get("/metrics").text
     assert 'drukrescue_incidents_created_total{severity="HIGH",type="FLOOD"}' in client.get("/metrics").text
+
+
+# --- B4: responder rejects an assignment ---------------------------------------------------
+def dispatched(client, bus, **kw):
+    code = report(client)["id"]
+    client.post(f"/incidents/{code}/verify", headers=ADMIN)
+    bus.deliver("dispatch.assigned", assigned_event(code, **kw))
+    return code
+
+
+def test_reject_requeues_without_that_responder(client, bus):
+    code = dispatched(client, bus)
+    res = client.post(f"/incidents/{code}/reject", json={"reason": "vehicle broke down"}, headers=RESPONDER)
+    assert res.status_code == 200, res.text
+    inc = res.json()
+    assert inc["status"] == "VERIFIED"
+    assert inc["assigned_responder_id"] is None and inc["assigned_vehicle_id"] is None and inc["dispatched_at"] is None
+
+    assert bus.sent("dispatch.release_requested") == [{
+        "incident_id": code, "assigned_responder_id": 4, "assigned_vehicle_id": 7, "reason": "rejected by responder",
+    }]
+    first, requeued = bus.sent("dispatch.requests")
+    assert first["excluded_responder_ids"] == []
+    assert requeued["incident_id"] == code and requeued["excluded_responder_ids"] == [4]
+    changed = bus.sent("incident.status_changed")[-1]
+    assert changed["from_status"] == "DISPATCHED" and changed["status"] == "VERIFIED"
+
+    last = client.get(f"/incidents/{code}/timeline", headers=ADMIN).json()[-1]
+    assert last["stage"] == "REJECTED" and "vehicle broke down" in last["note"]
+    # the rejecting responder no longer sees it in their list
+    assert client.get("/incidents", headers=RESPONDER).json() == []
+
+
+def test_rejections_accumulate_and_survive_redispatch(client, bus):
+    code = dispatched(client, bus)
+    client.post(f"/incidents/{code}/reject", json={}, headers=RESPONDER)
+    second = {"X-User-Id": "resp-user-2", "X-User-Role": "RESPONDER"}
+    bus.deliver("dispatch.assigned", assigned_event(code, responder_id=5, responder_user_id="resp-user-2"))
+    assert client.post(f"/incidents/{code}/reject", json={}, headers=second).status_code == 200
+    assert bus.sent("dispatch.requests")[-1]["excluded_responder_ids"] == [4, 5]
+    client.post(f"/incidents/{code}/redispatch", headers=ADMIN)
+    assert bus.sent("dispatch.requests")[-1]["excluded_responder_ids"] == [4, 5]
+
+
+def test_late_duplicate_of_rejected_assignment_is_released(client, bus):
+    code = dispatched(client, bus)
+    client.post(f"/incidents/{code}/reject", json={}, headers=RESPONDER)
+    bus.deliver("dispatch.assigned", assigned_event(code))  # at-least-once redelivery of the old assignment
+    inc = client.get(f"/incidents/{code}", headers=ADMIN).json()
+    assert inc["status"] == "VERIFIED" and inc["assigned_responder_id"] is None
+    assert len(bus.sent("dispatch.release_requested")) == 2
+
+    # a different responder can still be assigned
+    bus.deliver("dispatch.assigned", assigned_event(code, responder_id=5, responder_user_id="resp-user-2"))
+    assert client.get(f"/incidents/{code}", headers=ADMIN).json()["status"] == "DISPATCHED"
+
+
+def test_only_the_assigned_responder_can_reject(client, bus):
+    code = dispatched(client, bus)
+    stranger = {"X-User-Id": "resp-user-9", "X-User-Role": "RESPONDER"}
+    assert client.post(f"/incidents/{code}/reject", json={}, headers=stranger).status_code == 403
+    assert client.post(f"/incidents/{code}/reject", json={}, headers=CITIZEN).status_code == 403
+    assert client.post(f"/incidents/{code}/reject", json={}, headers=ADMIN).status_code == 403
+    assert client.post(f"/incidents/{code}/reject", json={"reason": "x" * 501}, headers=RESPONDER).status_code == 422
+    assert client.post("/incidents/INC-1999-999/reject", json={}, headers=RESPONDER).status_code == 404
+    assert bus.sent("dispatch.release_requested") == []
+
+
+def test_cannot_reject_once_on_scene(client, bus):
+    code = dispatched(client, bus)
+    client.post(f"/incidents/{code}/progress", json={"stage": "ACCEPTED"}, headers=RESPONDER)
+    client.post(f"/incidents/{code}/progress", json={"stage": "ON_SCENE"}, headers=RESPONDER)
+    res = client.post(f"/incidents/{code}/reject", json={}, headers=RESPONDER)
+    assert res.status_code == 409
+    assert client.get(f"/incidents/{code}", headers=ADMIN).json()["status"] == "IN_PROGRESS"
