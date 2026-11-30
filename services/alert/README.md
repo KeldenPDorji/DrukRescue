@@ -39,6 +39,6 @@ and Audit will log it. See `docs/events.md`.
 
 ## Done when
 
-- [ ] Endpoints and tests (use `bus.sent("alert.issued")` to assert the event was published, as the Incident tests do)
+- [x] Endpoints and tests (use `bus.sent("alert.issued")` to assert the event was published, as the Incident tests do)
 - [ ] End to end: an admin POSTs an alert, and a citizen sees it in `GET /api/notifications/me`
 - [ ] The admin page in the frontend has an "Issue alert" form (coordinate with B3)
