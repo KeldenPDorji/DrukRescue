@@ -41,10 +41,56 @@ git log --oneline -- deploy/charts/<service>/values.yaml   # find the bump commi
 git revert <sha> && git push                               # ArgoCD rolls back
 ```
 
+## Load test and autoscaling (C1/C2)
+
+```bash
+# 0. demo env (2 replicas, Dispatch HPA 2-6, PROCESSING_DELAY_SECONDS=2.5): env: demo in deploy/argocd/apps/values.yaml
+# 1. the external metric must answer (value = messages waiting in dispatch.requests):
+kubectl get --raw "/apis/external.metrics.k8s.io/v1beta1/namespaces/drukrescue/rabbitmq_queue_messages_ready?labelSelector=queue%3Ddispatch.requests"
+kubectl -n drukrescue get hpa dispatch          # TARGETS must show a number, not <unknown>
+# 2. enough units so every report can be assigned (100 "Load Team NNN" + 100 "LT-NNN" vehicles, ~4 min, once):
+python3 loadtest/units.py add --base http://drukrescue.local
+# 3. watch (second terminal):  kubectl -n drukrescue get hpa dispatch -w
+# 4. burst: 100 reports in < 60 s, each verified by the admin
+k6 run -e BASE_URL=http://drukrescue.local -e CITIZEN_EMAIL=citizen@drukrescue.bt -e CITIZEN_PASSWORD=... \
+       -e ADMIN_EMAIL=... -e ADMIN_PASSWORD=... loadtest/burst.js
+# 5. afterwards: cancel the load-test incidents (frees the units), optionally delete the units
+python3 loadtest/units.py cleanup --base http://drukrescue.local
+python3 loadtest/units.py remove  --base http://drukrescue.local
+```
+
+How to read it:
+
+- **k6 summary** (also in `loadtest/results/burst-*.txt`): `incidents_reported` = 100, `http_req_failed` 0 %,
+  `time_to_dispatch` p95 = reported → DISPATCHED, `incidents_not_dispatched` = reports that were still waiting
+  when teardown gave up (`WAIT_SECONDS`, default 180).
+- **Grafana:** the queue depth (`rabbitmq_queue_messages_ready{queue="dispatch.requests"}`) climbs to ~100, the HPA desired
+  replicas go 2 → 6 within ~30 s (HPA sync 15 s + Prometheus scrape interval), the queue drains at ~6 × 1/2.5 s ≈ 2.4 messages/s,
+  and after the 120 s scale-down stabilisation window replicas return to 2.
+- Without `units.py add` only 8 teams exist: ~90 reports end as `dispatch.unassigned` after 3 attempts. Scaling still shows,
+  but `incidents_not_dispatched` will be ~90. Say so if you demo it that way.
+
+## Self-healing and zero-downtime (C4)
+
+```bash
+scripts/selfheal.sh incident 3          # delete a pod 3x, time until a replacement is Ready (target < 30 s)
+CITIZEN_EMAIL=... CITIZEN_PASSWORD=... scripts/zero-downtime.sh incident               # k6 5 req/s + rollout restart
+CITIZEN_EMAIL=... CITIZEN_PASSWORD=... MODE=gitops scripts/zero-downtime.sh incident   # k6 only; push the tag change in Git
+```
+
+Output is saved in `loadtest/results/` (`selfheal-*.txt`, `steady-*.txt`). Why it works: `maxUnavailable: 0` / `maxSurge: 1`
+(a new pod must be Ready before an old one stops), readiness probe on `/readyz`, a 5 s `preStop` sleep so the Service drops
+the pod before it stops accepting connections, and PDBs + 2 replicas in the demo env.
+
+| Measurement | Result (fill in from loadtest/results/) |
+|---|---|
+| Pod deleted → replacement Ready (avg of 3) | _… s_ |
+| Failed requests during rolling update (k6, 5 req/s) | _0 of …_ |
+
 ## TODO (week 7)
 
 - [ ] NetworkPolicy verification commands and expected output (A2)
 - [ ] Secret rotation procedure (A4)
-- [ ] Load test procedure + how to read the dashboard (C1/C2)
-- [ ] Pod-kill and rolling-update procedures with measured numbers (C4)
+- [x] Load test procedure + how to read the dashboard (C1/C2)
+- [x] Pod-kill and rolling-update procedures (C4); fill in the measured numbers above
 - [ ] Backup/restore of PostgreSQL (`pg_dump` from the pod) and what happens to RabbitMQ messages on restart
